@@ -22,7 +22,8 @@ void SendReplacement(
     const std::string& encodedBytes,
     bool is8BitEncoding,
     bool isBrowserProcess,
-    bool browserOmniboxFix);
+    bool browserOmniboxFix,
+    bool legacyAnsiClipboardMode = false);
 
 // Gửi phím vô hại (0xE8) để ngăn Windows kích hoạt thanh menu sau phím tắt Alt+Z
 void SendDummyKeyToClearAltMenu();

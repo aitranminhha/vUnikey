@@ -5,6 +5,8 @@
 #include "vunikey/tsf/langbar_button.hpp"
 #include "vunikey/utf.hpp"
 
+#include <inputscope.h>
+#include <oleauto.h>
 #include <new>
 
 extern void DllAddRef() noexcept;
@@ -13,6 +15,88 @@ extern void DllRelease() noexcept;
 namespace vunikey::tsf {
 
 namespace {
+
+// Inline GUID constants để tương thích link cả MinGW lẫn MSVC
+constexpr GUID kGuidPropInputScope = {
+    0x1713dd5a, 0x68e7, 0x4a5b, { 0x9a, 0xf6, 0x59, 0x2a, 0x59, 0x5c, 0x77, 0x8d }
+};
+constexpr GUID kIidITfInputScope = {
+    0xfde1eaee, 0x6924, 0x4cdf, { 0x91, 0xe7, 0xda, 0x38, 0xcf, 0xf5, 0x55, 0x9d }
+};
+
+class PasswordScopeCheckSession final : public ITfEditSession {
+public:
+    explicit PasswordScopeCheckSession(ITfContext* ctx, bool* outIsPassword) noexcept
+        : ctx_(ctx), outIsPassword_(outIsPassword) {
+        if (ctx_) ctx_->AddRef();
+    }
+    ~PasswordScopeCheckSession() {
+        if (ctx_) ctx_->Release();
+    }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObj) override {
+        if (!ppvObj) return E_INVALIDARG;
+        *ppvObj = nullptr;
+        if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_ITfEditSession)) {
+            *ppvObj = static_cast<ITfEditSession*>(this);
+            AddRef();
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return static_cast<ULONG>(InterlockedIncrement(&refCount_));
+    }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const LONG c = InterlockedDecrement(&refCount_);
+        if (c == 0) delete this;
+        return static_cast<ULONG>(c);
+    }
+
+    HRESULT STDMETHODCALLTYPE DoEditSession(TfEditCookie ec) override {
+        if (!ctx_ || !outIsPassword_) return S_OK;
+        *outIsPassword_ = false;
+
+        TF_SELECTION sel{};
+        ULONG fetched = 0;
+        if (FAILED(ctx_->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) || fetched == 0 || !sel.range) {
+            return S_OK;
+        }
+
+        ITfReadOnlyProperty* prop = nullptr;
+        if (SUCCEEDED(ctx_->GetAppProperty(kGuidPropInputScope, &prop)) && prop) {
+            VARIANT var{};
+            VariantInit(&var);
+            if (SUCCEEDED(prop->GetValue(ec, sel.range, &var)) && var.vt == VT_UNKNOWN && var.punkVal) {
+                ITfInputScope* scope = nullptr;
+                if (SUCCEEDED(var.punkVal->QueryInterface(kIidITfInputScope, reinterpret_cast<void**>(&scope))) && scope) {
+                    InputScope* scopes = nullptr;
+                    UINT count = 0;
+                    if (SUCCEEDED(scope->GetInputScopes(&scopes, &count)) && scopes) {
+                        for (UINT i = 0; i < count; ++i) {
+                            if (scopes[i] == IS_PASSWORD) {
+                                *outIsPassword_ = true;
+                                break;
+                            }
+                        }
+                        CoTaskMemFree(scopes);
+                    }
+                    scope->Release();
+                }
+            }
+            VariantClear(&var);
+            prop->Release();
+        }
+
+        sel.range->Release();
+        return S_OK;
+    }
+
+private:
+    LONG refCount_ = 1;
+    ITfContext* ctx_ = nullptr;
+    bool* outIsPassword_ = nullptr;
+};
 
 bool IsModifierDown(int vk) noexcept {
     return (GetKeyState(vk) & 0x8000) != 0;
@@ -41,12 +125,6 @@ bool IsHardResetKey(WPARAM vk) noexcept {
         default:
             return false;
     }
-}
-
-bool IsPasswordInputScope(ITfContext* /*pic*/) noexcept {
-    // Password field protection is complemented by secureMode_ (TF_TMF_SECUREMODE)
-    // and full UIA/IS_PASSWORD checks in Phase 5 (P5-03).
-    return false;
 }
 
 } // namespace
@@ -298,13 +376,38 @@ HRESULT STDMETHODCALLTYPE TextService::Deactivate() {
     clientId_ = TF_CLIENTID_NULL;
     lastSyncedSeq_ = -1;
     secureMode_ = false;
+    InvalidatePasswordScopeCache();
     return S_OK;
+}
+
+bool TextService::IsContextPasswordProtected(ITfContext* pic) {
+    if (secureMode_) {
+        return true;
+    }
+    if (!pic) {
+        return false;
+    }
+    if (pic == lastCheckedPwdCtx_) {
+        return cachedIsPasswordCtx_;
+    }
+
+    bool isPwd = false;
+    auto* session = new (std::nothrow) PasswordScopeCheckSession(pic, &isPwd);
+    if (session) {
+        HRESULT hrSession = E_FAIL;
+        pic->RequestEditSession(clientId_, session, TF_ES_SYNC | TF_ES_READ, &hrSession);
+        session->Release();
+    }
+    lastCheckedPwdCtx_ = pic;
+    cachedIsPasswordCtx_ = isPwd;
+    return isPwd;
 }
 
 // ITfThreadMgrEventSink
 HRESULT STDMETHODCALLTYPE TextService::OnInitDocumentMgr(ITfDocumentMgr* /*pdim*/) { return S_OK; }
 HRESULT STDMETHODCALLTYPE TextService::OnUninitDocumentMgr(ITfDocumentMgr* /*pdim*/) { return S_OK; }
 HRESULT STDMETHODCALLTYPE TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITfDocumentMgr* pdimPrevFocus) {
+    InvalidatePasswordScopeCache();
     if (pdimPrevFocus && composition_) {
         ITfContext* prevCtx = nullptr;
         if (SUCCEEDED(pdimPrevFocus->GetTop(&prevCtx)) && prevCtx) {
@@ -319,11 +422,18 @@ HRESULT STDMETHODCALLTYPE TextService::OnSetFocus(ITfDocumentMgr* pdimFocus, ITf
     }
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE TextService::OnPushContext(ITfContext* /*pic*/) { return S_OK; }
-HRESULT STDMETHODCALLTYPE TextService::OnPopContext(ITfContext* /*pic*/) { return S_OK; }
+HRESULT STDMETHODCALLTYPE TextService::OnPushContext(ITfContext* /*pic*/) {
+    InvalidatePasswordScopeCache();
+    return S_OK;
+}
+HRESULT STDMETHODCALLTYPE TextService::OnPopContext(ITfContext* /*pic*/) {
+    InvalidatePasswordScopeCache();
+    return S_OK;
+}
 
 // ITfKeyEventSink
 HRESULT STDMETHODCALLTYPE TextService::OnSetFocus(BOOL fForeground) {
+    InvalidatePasswordScopeCache();
     if (!fForeground) {
         engine_.Reset();
     } else {
@@ -380,7 +490,7 @@ HRESULT STDMETHODCALLTYPE TextService::OnTestKeyDown(ITfContext* pic, WPARAM wPa
     if (sharedState_.IsOpen()) {
         sharedState_.UpdateTsfHeartbeat(GetCurrentProcessId());
     }
-    if (IsPasswordInputScope(pic)) {
+    if (IsContextPasswordProtected(pic)) {
         return S_OK;
     }
 
@@ -403,6 +513,10 @@ HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* pic, WPARAM wParam,
     SyncFromSharedState();
     if (sharedState_.IsOpen()) {
         sharedState_.UpdateTsfHeartbeat(GetCurrentProcessId());
+    }
+    if (IsContextPasswordProtected(pic)) {
+        RequestEndComposition(pic);
+        return S_OK;
     }
 
     bool isToggle = false;

@@ -77,8 +77,15 @@ private:
     bool vietnameseEnabled_ = true;
     bool secureMode_ = false;
     bool composing_ = false;
+    ITfContext* lastCheckedPwdCtx_ = nullptr;
+    bool cachedIsPasswordCtx_ = false;
 
     void SyncFromSharedState();
+    bool IsContextPasswordProtected(ITfContext* pic);
+    void InvalidatePasswordScopeCache() noexcept {
+        lastCheckedPwdCtx_ = nullptr;
+        cachedIsPasswordCtx_ = false;
+    }
     bool IsKeyEaten(WPARAM vk, LPARAM lParam, bool& outIsToggle) const;
     void RequestEndComposition(ITfContext* pic);
     void InitDisplayAttributeAtom();

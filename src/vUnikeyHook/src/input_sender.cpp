@@ -1,5 +1,6 @@
 #include "vunikey/hook/input_sender.hpp"
 
+#include <cstring>
 #include <vector>
 
 namespace vunikey::hook {
@@ -48,6 +49,100 @@ void PushUnicodeChar(std::vector<INPUT>& inputs, wchar_t ch) {
     inputs.push_back(up);
 }
 
+bool TryOpenClipboardFast() {
+    for (int i = 0; i < 4; ++i) {
+        if (OpenClipboard(nullptr)) {
+            return true;
+        }
+        Sleep(2);
+    }
+    return false;
+}
+
+// Chế độ xuất chuyên biệt cho app đồ họa/kế toán cũ (.VnTime / VNI-Times trên Photoshop, AutoCAD, CorelDRAW):
+// Dán song song CF_TEXT (byte 8-bit) + CF_UNICODETEXT (CP1252) và tự khôi phục Clipboard cũ.
+bool TryPaste8BitViaClipboard(const std::string& encodedBytes, const std::wstring& wide1252) {
+    if (encodedBytes.empty()) {
+        return true;
+    }
+    if (!TryOpenClipboardFast()) {
+        return false;
+    }
+
+    // Lưu tạm văn bản Clipboard cũ nếu có (giới hạn 128 KB để không ảnh hưởng hiệu năng)
+    bool hadPrevText = false;
+    std::wstring prevText;
+    if (HANDLE hOld = GetClipboardData(CF_UNICODETEXT)) {
+        const SIZE_T sz = GlobalSize(hOld);
+        if (sz > 0 && sz <= 128 * 1024) {
+            if (const auto* ptr = static_cast<const wchar_t*>(GlobalLock(hOld))) {
+                prevText = ptr;
+                hadPrevText = true;
+                GlobalUnlock(hOld);
+            }
+        }
+    }
+
+    EmptyClipboard();
+
+    HGLOBAL hAnsi = GlobalAlloc(GMEM_MOVEABLE, encodedBytes.size() + 1);
+    if (hAnsi) {
+        if (auto* p = static_cast<char*>(GlobalLock(hAnsi))) {
+            std::memcpy(p, encodedBytes.data(), encodedBytes.size());
+            p[encodedBytes.size()] = '\0';
+            GlobalUnlock(hAnsi);
+        }
+        if (!SetClipboardData(CF_TEXT, hAnsi)) {
+            GlobalFree(hAnsi);
+        }
+    }
+
+    if (!wide1252.empty()) {
+        const std::size_t bytes = (wide1252.size() + 1) * sizeof(wchar_t);
+        HGLOBAL hUni = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (hUni) {
+            if (auto* p = static_cast<wchar_t*>(GlobalLock(hUni))) {
+                std::memcpy(p, wide1252.c_str(), bytes);
+                GlobalUnlock(hUni);
+            }
+            if (!SetClipboardData(CF_UNICODETEXT, hUni)) {
+                GlobalFree(hUni);
+            }
+        }
+    }
+    CloseClipboard();
+
+    // Gửi Ctrl + V có gắn kInjectedMagic
+    std::vector<INPUT> paste;
+    paste.reserve(4);
+    PushVirtualKey(paste, VK_CONTROL, false);
+    PushVirtualKey(paste, 'V', false);
+    PushVirtualKey(paste, 'V', true);
+    PushVirtualKey(paste, VK_CONTROL, true);
+    SendInput(static_cast<UINT>(paste.size()), paste.data(), sizeof(INPUT));
+
+    // Đợi ứng dụng đồ họa nhận xong Ctrl+V rồi khôi phục lại Clipboard cũ
+    if (hadPrevText) {
+        Sleep(18);
+        if (TryOpenClipboardFast()) {
+            EmptyClipboard();
+            const std::size_t bytes = (prevText.size() + 1) * sizeof(wchar_t);
+            HGLOBAL hRestore = GlobalAlloc(GMEM_MOVEABLE, bytes);
+            if (hRestore) {
+                if (auto* p = static_cast<wchar_t*>(GlobalLock(hRestore))) {
+                    std::memcpy(p, prevText.c_str(), bytes);
+                    GlobalUnlock(hRestore);
+                }
+                if (!SetClipboardData(CF_UNICODETEXT, hRestore)) {
+                    GlobalFree(hRestore);
+                }
+            }
+            CloseClipboard();
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 void SendReplacement(
@@ -56,7 +151,8 @@ void SendReplacement(
     const std::string& encodedBytes,
     bool is8BitEncoding,
     bool /*isBrowserProcess*/,
-    bool browserOmniboxFix) {
+    bool browserOmniboxFix,
+    bool legacyAnsiClipboardMode) {
 
     const bool hasErase = (backspaceCount > 0 || browserOmniboxFix);
 
@@ -79,18 +175,18 @@ void SendReplacement(
         }
     }
 
-    // 2. Pha chèn ký tự mới (mỗi ký tự là 1 cặp down+up riêng để tránh lỗi Win11 Notepad/WinUI
-    //    gộp burst KEYEVENTF_UNICODE/VK_PACKET làm ký tự trước bị ghi đè thành ký tự cuối, vd: EX->XX, Ex->xx)
+    // 2. Pha chuẩn bị ký tự mới
+    std::wstring wide1252;
     std::vector<wchar_t> chars;
     if (is8BitEncoding) {
         if (!encodedBytes.empty()) {
             const int wlen = MultiByteToWideChar(
                 1252, 0, encodedBytes.data(), static_cast<int>(encodedBytes.size()), nullptr, 0);
             if (wlen > 0) {
-                std::wstring wide(static_cast<std::size_t>(wlen), L'\0');
+                wide1252.assign(static_cast<std::size_t>(wlen), L'\0');
                 MultiByteToWideChar(
-                    1252, 0, encodedBytes.data(), static_cast<int>(encodedBytes.size()), wide.data(), wlen);
-                chars.assign(wide.begin(), wide.end());
+                    1252, 0, encodedBytes.data(), static_cast<int>(encodedBytes.size()), wide1252.data(), wlen);
+                chars.assign(wide1252.begin(), wide1252.end());
             }
         }
     } else {
@@ -107,6 +203,13 @@ void SendReplacement(
         }
     }
 
+    if (is8BitEncoding && legacyAnsiClipboardMode && !encodedBytes.empty()) {
+        if (TryPaste8BitViaClipboard(encodedBytes, wide1252)) {
+            return;
+        }
+    }
+
+    // Gửi từng cặp down+up riêng để tránh lỗi Win11 Notepad/WinUI gộp burst KEYEVENTF_UNICODE (EX->XX)
     if (!chars.empty()) {
         const DWORD charDelayMs = (chars.size() <= 16) ? 3 : ((chars.size() <= 60) ? 1 : 0);
         for (std::size_t i = 0; i < chars.size(); ++i) {

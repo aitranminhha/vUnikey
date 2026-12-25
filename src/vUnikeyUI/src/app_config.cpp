@@ -185,15 +185,20 @@ void EnsureDefaultMacroFileExists(const std::string& utf8Path) {
 vunikey::hook::AppSettings LoadSettingsFromPath(const std::wstring& file) {
     vunikey::hook::AppSettings s{};
 
-    s.vietnameseEnabled     = ReadInt(file, L"General", L"VietnameseEnabled", 1) != 0;
-    s.switchHotkey          = (ReadInt(file, L"General", L"SwitchHotkey", 0) == 1)
-                                ? vunikey::hook::SwitchHotkey::AltZ
-                                : vunikey::hook::SwitchHotkey::CtrlShift;
-    s.smartSwitchPerApp     = ReadInt(file, L"General", L"SmartSwitchPerApp", 0) != 0;
-    s.restoreRawOnShift     = ReadInt(file, L"General", L"RestoreRawOnShift", 0) != 0;
-    s.chromeAddressBarFix   = ReadInt(file, L"General", L"ChromeAddressBarFix", 1) != 0;
-    s.protectPasswordFields = ReadInt(file, L"General", L"ProtectPasswordFields", 1) != 0;
-    s.autoStart             = GetAutoStartEnabled();
+    s.vietnameseEnabled         = ReadInt(file, L"General", L"VietnameseEnabled", 1) != 0;
+    s.switchHotkey              = (ReadInt(file, L"General", L"SwitchHotkey", 0) == 1)
+                                    ? vunikey::hook::SwitchHotkey::AltZ
+                                    : vunikey::hook::SwitchHotkey::CtrlShift;
+    s.uiLanguage                = (ReadInt(file, L"General", L"UiLanguage", 0) == 1)
+                                    ? vunikey::hook::UiLanguage::English
+                                    : vunikey::hook::UiLanguage::Vietnamese;
+    s.smartSwitchPerApp         = ReadInt(file, L"General", L"SmartSwitchPerApp", 0) != 0;
+    s.restoreRawOnShift         = ReadInt(file, L"General", L"RestoreRawOnShift", 0) != 0;
+    s.chromeAddressBarFix       = ReadInt(file, L"General", L"ChromeAddressBarFix", 1) != 0;
+    s.protectPasswordFields     = ReadInt(file, L"General", L"ProtectPasswordFields", 1) != 0;
+    s.autoBypassFullscreenGames = ReadInt(file, L"General", L"AutoBypassFullscreenGames", 1) != 0;
+    s.legacyGraphicsCompat      = ReadInt(file, L"General", L"LegacyGraphicsCompat", 0) != 0;
+    s.autoStart                 = GetAutoStartEnabled();
 
     const int im = ReadInt(file, L"Engine", L"InputMethod", 0);
     if (im == 1)      s.engine.inputMethod = vunikey::InputMethod::VNI;
@@ -233,10 +238,13 @@ vunikey::hook::AppSettings LoadSettings() {
 bool SaveSettingsToPath(const vunikey::hook::AppSettings& s, const std::wstring& file, bool updateAutoStartReg) {
     WriteInt(file, L"General", L"VietnameseEnabled", s.vietnameseEnabled ? 1 : 0);
     WriteInt(file, L"General", L"SwitchHotkey", static_cast<int>(s.switchHotkey));
+    WriteInt(file, L"General", L"UiLanguage", static_cast<int>(s.uiLanguage));
     WriteInt(file, L"General", L"SmartSwitchPerApp", s.smartSwitchPerApp ? 1 : 0);
     WriteInt(file, L"General", L"RestoreRawOnShift", s.restoreRawOnShift ? 1 : 0);
     WriteInt(file, L"General", L"ChromeAddressBarFix", s.chromeAddressBarFix ? 1 : 0);
     WriteInt(file, L"General", L"ProtectPasswordFields", s.protectPasswordFields ? 1 : 0);
+    WriteInt(file, L"General", L"AutoBypassFullscreenGames", s.autoBypassFullscreenGames ? 1 : 0);
+    WriteInt(file, L"General", L"LegacyGraphicsCompat", s.legacyGraphicsCompat ? 1 : 0);
 
     WriteInt(file, L"Engine", L"InputMethod", static_cast<int>(s.engine.inputMethod));
     WriteInt(file, L"Engine", L"Encoding", static_cast<int>(s.engine.encoding));

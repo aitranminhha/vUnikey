@@ -28,6 +28,8 @@ enum TrayMenuId : UINT {
     IDM_CONVERT_CLIPBOARD = 1040,
     IDM_OPEN_MACRO_MGR    = 1041,
     IDM_OPEN_SMART_SWITCH = 1042,
+    IDM_TOGGLE_UI_LANG    = 1045,
+    IDM_CHECK_UPDATE      = 1046,
     IDM_OPEN_SETTINGS     = 1050,
     IDM_EXIT              = 1099,
 };

@@ -17,6 +17,8 @@ target_link_libraries(vUnikeyHook
         vUnikeyCore
     PRIVATE
         user32
+        shell32
+        ole32
 )
 
 target_compile_features(vUnikeyHook PUBLIC cxx_std_20)

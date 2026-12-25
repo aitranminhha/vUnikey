@@ -200,8 +200,15 @@ void TrayIcon::ShowContextMenu(HWND hwnd, const vunikey::hook::AppSettings& s) {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
 
+    const auto lang = s.uiLanguage;
+    auto T = [lang](const wchar_t* vi, const wchar_t* en) {
+        return (lang == vunikey::hook::UiLanguage::English) ? en : vi;
+    };
+
     AppendMenuW(menu, MF_STRING, IDM_TOGGLE_MODE,
-                s.vietnameseEnabled ? L"Chuyển sang Tiếng Anh (E)" : L"Chuyển sang Tiếng Việt (V)");
+                s.vietnameseEnabled
+                    ? T(L"Chuyển sang Tiếng Anh (E)", L"Switch to English (E)")
+                    : T(L"Chuyển sang Tiếng Việt (V)", L"Switch to Vietnamese (V)"));
     SetMenuDefaultItem(menu, IDM_TOGGLE_MODE, FALSE);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
@@ -210,27 +217,30 @@ void TrayIcon::ShowContextMenu(HWND hwnd, const vunikey::hook::AppSettings& s) {
     AppendMenuW(methodMenu, MF_STRING | (s.engine.inputMethod == vunikey::InputMethod::Telex ? MF_CHECKED : 0), IDM_METHOD_TELEX, L"Telex");
     AppendMenuW(methodMenu, MF_STRING | (s.engine.inputMethod == vunikey::InputMethod::VNI   ? MF_CHECKED : 0), IDM_METHOD_VNI,   L"VNI");
     AppendMenuW(methodMenu, MF_STRING | (s.engine.inputMethod == vunikey::InputMethod::VIQR  ? MF_CHECKED : 0), IDM_METHOD_VIQR,  L"VIQR");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(methodMenu), L"Kiểu gõ");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(methodMenu), T(L"Kiểu gõ", L"Input Method"));
 
     // Submenu Bảng mã
     HMENU encMenu = CreatePopupMenu();
-    AppendMenuW(encMenu, MF_STRING | (s.engine.encoding == vunikey::Encoding::UnicodeNFC ? MF_CHECKED : 0), IDM_ENC_NFC,   L"Unicode dựng sẵn (NFC)");
-    AppendMenuW(encMenu, MF_STRING | (s.engine.encoding == vunikey::Encoding::UnicodeNFD ? MF_CHECKED : 0), IDM_ENC_NFD,   L"Unicode tổ hợp (NFD)");
+    AppendMenuW(encMenu, MF_STRING | (s.engine.encoding == vunikey::Encoding::UnicodeNFC ? MF_CHECKED : 0), IDM_ENC_NFC,   T(L"Unicode dựng sẵn (NFC)", L"Unicode Precomposed (NFC)"));
+    AppendMenuW(encMenu, MF_STRING | (s.engine.encoding == vunikey::Encoding::UnicodeNFD ? MF_CHECKED : 0), IDM_ENC_NFD,   T(L"Unicode tổ hợp (NFD)",   L"Unicode Decomposed (NFD)"));
     AppendMenuW(encMenu, MF_STRING | (s.engine.encoding == vunikey::Encoding::TCVN3      ? MF_CHECKED : 0), IDM_ENC_TCVN3, L"TCVN3 (ABC / .VnTime)");
     AppendMenuW(encMenu, MF_STRING | (s.engine.encoding == vunikey::Encoding::VNIWindows ? MF_CHECKED : 0), IDM_ENC_VNI,   L"VNI Windows (VNI-Times)");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(encMenu), L"Bảng mã");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(encMenu), T(L"Bảng mã", L"Character Set"));
 
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING | (s.engine.toneStyle == vunikey::ToneStyle::New ? MF_CHECKED : 0), IDM_TOGGLE_NEW_TONE,   L"Đặt dấu kiểu mới (oà, uý)");
-    AppendMenuW(menu, MF_STRING | (s.engine.spellCheck                           ? MF_CHECKED : 0), IDM_TOGGLE_SPELLCHECK, L"Kiểm tra chính tả && Tự khôi phục");
-    AppendMenuW(menu, MF_STRING | (s.engine.macroEnabled                         ? MF_CHECKED : 0), IDM_TOGGLE_MACRO,      L"Cho phép gõ tắt (Macro)");
+    AppendMenuW(menu, MF_STRING | (s.engine.toneStyle == vunikey::ToneStyle::New ? MF_CHECKED : 0), IDM_TOGGLE_NEW_TONE,   T(L"Đặt dấu kiểu mới (oà, uý)", L"Modern Tone Style (oà, uý)"));
+    AppendMenuW(menu, MF_STRING | (s.engine.spellCheck                           ? MF_CHECKED : 0), IDM_TOGGLE_SPELLCHECK, T(L"Kiểm tra chính tả && Tự khôi phục", L"Smart Spellcheck && Auto-Restore"));
+    AppendMenuW(menu, MF_STRING | (s.engine.macroEnabled                         ? MF_CHECKED : 0), IDM_TOGGLE_MACRO,      T(L"Cho phép gõ tắt (Macro)", L"Enable Macros (Shortcuts)"));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDM_CONVERT_CLIPBOARD, L"Chuyển mã Clipboard (Ctrl+Shift+F6)");
-    AppendMenuW(menu, MF_STRING, IDM_OPEN_MACRO_MGR,    L"Quản lý Gõ tắt (Macro)...");
-    AppendMenuW(menu, MF_STRING, IDM_OPEN_SMART_SWITCH, L"Smart Switch && Sao lưu...");
-    AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS,     L"Cấu hình vUnikey...");
+    AppendMenuW(menu, MF_STRING, IDM_CONVERT_CLIPBOARD, T(L"Chuyển mã Clipboard (Ctrl+Shift+F6)", L"Convert Clipboard (Ctrl+Shift+F6)"));
+    AppendMenuW(menu, MF_STRING, IDM_OPEN_MACRO_MGR,    T(L"Quản lý Gõ tắt (Macro)...", L"Macro Manager..."));
+    AppendMenuW(menu, MF_STRING, IDM_OPEN_SMART_SWITCH, T(L"Smart Switch && Sao lưu...", L"Smart Switch && Backup..."));
+    AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS,     T(L"Cấu hình vUnikey...", L"vUnikey Settings..."));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDM_EXIT,              L"Thoát vUnikey");
+    AppendMenuW(menu, MF_STRING, IDM_TOGGLE_UI_LANG,    T(L"Switch UI to English", L"Chuyển giao diện Tiếng Việt"));
+    AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATE,      T(L"Kiểm tra cập nhật...", L"Check for Updates..."));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, IDM_EXIT,              T(L"Thoát vUnikey", L"Exit vUnikey"));
 
     POINT pt{};
     GetCursorPos(&pt);

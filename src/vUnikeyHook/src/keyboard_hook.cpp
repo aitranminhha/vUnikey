@@ -95,6 +95,7 @@ bool KeyboardHook::Start(HWND notifyHwnd, const AppSettings& initialSettings) {
         engine_.SetConfig(settings_.engine);
         engine_.Reset();
         activeExeLower_ = GetActiveProcessNameLower();
+        isFullscreenGame_ = IsFullscreenAppActive(activeExeLower_);
         if (HWND fg = GetForegroundWindow()) {
             GetWindowThreadProcessId(fg, &activePid_);
             lastRootHwnd_ = GetAncestor(fg, GA_ROOT);
@@ -130,10 +131,14 @@ bool KeyboardHook::Start(HWND notifyHwnd, const AppSettings& initialSettings) {
         0,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
+    // Khởi động luồng nền UI Automation nhận diện ô mật khẩu trình duyệt/UWP (P5-03)
+    StartPasswordMonitor();
+
     return true;
 }
 
 void KeyboardHook::Stop() noexcept {
+    StopPasswordMonitor();
     if (winEventHook_) {
         UnhookWinEvent(winEventHook_);
         winEventHook_ = nullptr;
@@ -217,6 +222,7 @@ void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
         GetWindowThreadProcessId(fg, &pid);
     }
     const std::string exe = GetActiveProcessNameLower();
+    const bool fullscreenNow = IsFullscreenAppActive(exe);
     bool switched = false;
     bool newMode = false;
     HWND notify = nullptr;
@@ -226,6 +232,7 @@ void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
         activePid_ = pid;
         lastRootHwnd_ = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
         likelyInBrowserOmnibox_ = false;
+        isFullscreenGame_ = fullscreenNow;
         if (!exe.empty() && exe != activeExeLower_) {
             activeExeLower_ = exe;
             if (applySmartSwitch && settings_.smartSwitchPerApp) {
@@ -240,6 +247,7 @@ void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
             }
         }
     }
+    NotifyFocusChangedForPasswordCheck();
     if (switched && notify) {
         PostMessageW(notify, WM_APP_MODE_CHANGED, newMode ? 1 : 0, 0);
     }
@@ -270,6 +278,7 @@ LRESULT KeyboardHook::OnMouseEvent(int nCode, WPARAM wParam, LPARAM lParam) {
         if (ms && (ms->flags & LLMHF_INJECTED) == 0 &&
             (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN || wParam == WM_MBUTTONDOWN)) {
             ResetEngine();
+            NotifyFocusChangedForPasswordCheck();
             // Ước lượng nhanh người dùng click vào thanh địa chỉ (vùng trên cùng của cửa sổ trình duyệt)
             // hay vào khung chat/nội dung web để tránh gửi Space+BS nhầm vào ô chat web.
             HWND fg = GetForegroundWindow();
@@ -302,10 +311,11 @@ void KeyboardHook::OnWinEvent(DWORD event, HWND hwnd) {
     if (event == EVENT_SYSTEM_FOREGROUND) {
         UpdateActiveProcess(true);
     } else if (event == EVENT_OBJECT_FOCUS) {
-        // SỬA LỖI EDGE "ddang": Khi gõ ký tự đầu tiên ('d') trên thanh địa chỉ Edge/Chrome,
-        // popup gợi ý URL phát sự kiện EVENT_OBJECT_FOCUS trong CÙNG tiến trình.
-        // Nếu reset ở đây sẽ làm mất chữ 'd' thứ nhất -> chữ 'd' thứ hai thành "dd"!
-        // Chỉ reset khi focus thực sự chuyển sang cửa sổ/tiến trình KHÁC (click & Tab đã reset riêng).
+        NotifyFocusChangedForPasswordCheck();
+        // SỬA LỖI EDGE "ddang" & EXCEL GÕ THẲNG VÀO Ô (P5-05):
+        // - Trên Chrome/Edge, gõ ký tự đầu trên thanh địa chỉ làm popup gợi ý bắn EVENT_OBJECT_FOCUS cùng PID.
+        // - Trên Microsoft Excel (excel.exe), gõ ký tự đầu vào ô chưa F2 làm focus chuyển EXCEL7 -> EXCEL6 cùng PID.
+        // Chỉ reset khi focus thực sự sang tiến trình KHÁC hoặc sang cửa sổ cấp cao khác ngoài Browser/Excel.
         if (!hwnd) {
             return;
         }
@@ -313,7 +323,8 @@ void KeyboardHook::OnWinEvent(DWORD event, HWND hwnd) {
         GetWindowThreadProcessId(hwnd, &evPid);
         HWND evRoot = GetAncestor(hwnd, GA_ROOT);
         std::lock_guard<std::mutex> lock(mutex_);
-        if (evPid != activePid_ || (evRoot && evRoot != lastRootHwnd_ && !IsBrowserProcess(activeExeLower_))) {
+        const bool keepBufferSamePid = IsBrowserProcess(activeExeLower_) || IsExcelProcess(activeExeLower_);
+        if (evPid != activePid_ || (evRoot && evRoot != lastRootHwnd_ && !keepBufferSamePid)) {
             engine_.Reset();
             activePid_ = evPid;
             lastRootHwnd_ = evRoot;
@@ -532,13 +543,15 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
         return CallNextHookEx(kbHook_, nCode, wParam, lParam);
     }
 
-    // 6. Kiểm tra nhanh trạng thái V/E & ô mật khẩu (không giữ lock khi gọi Win32)
+    // 6. Kiểm tra nhanh trạng thái V/E, loại trừ, game fullscreen & ô mật khẩu (không giữ lock khi gọi Win32)
     bool enabled = false;
     bool protectPwd = false;
     bool is8Bit = false;
     bool chromeFix = false;
     bool inOmnibox = false;
     bool isExcluded = false;
+    bool bypassFullscreen = false;
+    bool legacyAnsiCompat = false;
     std::string exeCopy;
     DWORD activePidCopy = 0;
     {
@@ -552,11 +565,12 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
         exeCopy = activeExeLower_;
         activePidCopy = activePid_;
         isExcluded = (!activeExeLower_.empty() && settings_.excludedApps.count(activeExeLower_) > 0);
+        bypassFullscreen = settings_.autoBypassFullscreenGames && isFullscreenGame_;
+        legacyAnsiCompat = is8Bit && (settings_.legacyGraphicsCompat || IsLegacyGraphicsProcess(activeExeLower_));
     }
 
-    // Chống xử lý kép (P3-07): nếu vUnikeyTSF đang trực tiếp giữ focus ở tiến trình này,
-    // Hook tự động nhường phím hoàn toàn cho TSF để tránh lặp/xung đột ký tự!
-    if (isExcluded || (activePidCopy != 0 && g_sharedState.IsTsfActiveForPid(activePidCopy))) {
+    // Chống xử lý kép (P3-07) & nhả phím an toàn cho danh sách loại trừ (P4-04) / Game Fullscreen (P5-06)
+    if (isExcluded || bypassFullscreen || (activePidCopy != 0 && g_sharedState.IsTsfActiveForPid(activePidCopy))) {
         ResetEngine();
         return CallNextHookEx(kbHook_, nCode, wParam, lParam);
     }
@@ -639,7 +653,8 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
         act.replacementEncodedBytes,
         is8Bit,
         isBrowser,
-        useBrowserOmniboxFix);
+        useBrowserOmniboxFix,
+        legacyAnsiCompat);
     sending_.store(false, std::memory_order_release);
 
     // Chặn phím gốc vì vUnikey đã xử lý và phát chuỗi thay thế

@@ -75,6 +75,7 @@ private:
     DWORD activePid_ = 0;
     HWND lastRootHwnd_ = nullptr;
     bool likelyInBrowserOmnibox_ = false; // true sau Ctrl+L / Alt+D / F6 / Ctrl+T / click vùng thanh địa chỉ
+    bool isFullscreenGame_ = false;       // true khi foreground là game Direct3D toàn màn hình (P5-06)
 
     void UpdateActiveProcess(bool applySmartSwitch);
     void ToggleVietnameseAndNotify();

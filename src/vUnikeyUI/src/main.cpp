@@ -4,6 +4,7 @@
 #include "settings_dialog.hpp"
 #include "smart_switch_dialog.hpp"
 #include "tray_icon.hpp"
+#include "updater.hpp"
 #include "vunikey/hook/keyboard_hook.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -212,6 +213,16 @@ LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                     break;
                 case IDM_OPEN_SETTINGS:
                     OpenSettings(hwnd);
+                    break;
+                case IDM_TOGGLE_UI_LANG:
+                    g_app.settings.uiLanguage =
+                        (g_app.settings.uiLanguage == vunikey::hook::UiLanguage::English)
+                            ? vunikey::hook::UiLanguage::Vietnamese
+                            : vunikey::hook::UiLanguage::English;
+                    ApplyAndPersistSettings(g_app.settings);
+                    break;
+                case IDM_CHECK_UPDATE:
+                    CheckForUpdatesAsync(hwnd, g_app.settings.uiLanguage);
                     break;
                 case IDM_EXIT:
                     SaveSettings(g_app.settings);
