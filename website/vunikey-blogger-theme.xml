@@ -1,0 +1,1043 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:css='false' b:defaultwidgetversion='2' b:js='false' b:layoutsVersion='3' lang='vi'
+      xmlns='http://www.w3.org/1999/xhtml'
+      xmlns:b='http://www.google.com/2005/gml/b'
+      xmlns:data='http://www.google.com/2005/gml/data'
+      xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <meta charset='UTF-8'/>
+  <meta content='width=device-width, initial-scale=1.0' name='viewport'/>
+  <title>vUnikey — Bộ gõ tiếng Việt mã nguồn mở cho Windows</title>
+  <meta content='vUnikey là bộ gõ tiếng Việt mã nguồn mở miễn phí cho Windows 10/11 (C++20, Portable + TSF COM DLL x64/x86, Telex/VNI/VIQR, Unicode/TCVN3/VNI Windows, Zero Keylogging).' name='description'/>
+  <link href='https://fonts.googleapis.com' rel='preconnect'/>
+  <link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+  <link href='https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600;700&amp;display=swap' rel='stylesheet'/>
+  <b:skin><![CDATA[
+:root {
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-alt: #f4f4f0;
+  --ink: #18181b;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
+  --brand: #c62828;
+  --brand-dark: #9f1b1b;
+  --brand-soft: #fef2f2;
+  --blue: #1d4ed8;
+  --blue-soft: #eff6ff;
+  --gold: #d97706;
+  --green: #15803d;
+  --green-soft: #f0fdf4;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-md: 0 8px 24px rgba(24, 24, 27, 0.06);
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.container {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Header */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(250, 250, 248, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  gap: 16px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.brand:hover { text-decoration: none; }
+.brand-sub {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  margin-left: 2px;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+.nav-links a { color: var(--ink-secondary); transition: color 0.15s; }
+.nav-links a:hover { color: var(--ink); text-decoration: none; }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lang-switch {
+  display: inline-flex;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+.lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.lang-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 12px 22px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  text-decoration: none;
+}
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn-primary {
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(198, 40, 40, 0.22);
+}
+.btn-primary:hover { background: var(--brand-dark); }
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.btn-secondary:hover { background: var(--surface-alt); border-color: #a1a1aa; }
+.btn-sm { padding: 8px 14px; font-size: 0.86rem; }
+
+/* Hero */
+.hero {
+  padding: 72px 0 56px;
+  border-bottom: 1px solid var(--line);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 48px;
+  align-items: center;
+}
+.eyebrow {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brand);
+  margin: 0 0 12px;
+}
+.hero h1 {
+  font-size: clamp(2rem, 4vw, 2.85rem);
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  margin: 0 0 18px;
+  font-weight: 800;
+}
+.hero-lead {
+  font-size: 1.06rem;
+  color: var(--ink-secondary);
+  margin: 0 0 28px;
+  max-width: 560px;
+}
+.hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+.hero-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Native Windows Preview Mockup */
+.win-mock {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  font-size: 0.84rem;
+}
+.win-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+.win-title-left { display: inline-flex; align-items: center; gap: 8px; }
+.win-body { padding: 18px; }
+.win-heading {
+  font-weight: 700;
+  font-size: 0.94rem;
+  margin: 0 0 14px;
+}
+.win-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.win-label { color: var(--ink-secondary); font-weight: 500; min-width: 78px; }
+.win-select {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: var(--ink);
+  font-size: 0.83rem;
+}
+.win-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 14px 0 14px;
+  font-size: 0.79rem;
+  color: var(--ink-secondary);
+}
+.win-check { display: flex; align-items: center; gap: 6px; }
+.chk-box {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--blue);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.win-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+.tray-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tray-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  border: 0;
+}
+.tray-v { background: var(--brand); }
+.tray-e { background: var(--blue); }
+
+/* Sections */
+.section {
+  padding: 64px 0;
+  border-bottom: 1px solid var(--line);
+}
+.section-alt { background: var(--surface); }
+.section-head {
+  margin-bottom: 36px;
+  max-width: 680px;
+}
+.section-head h2 {
+  font-size: clamp(1.5rem, 2.6vw, 1.95rem);
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+.section-head p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.98rem;
+}
+
+/* Downloads */
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+.dl-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 28px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.dl-card.featured {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
+}
+.dl-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+.dl-tag-red { background: var(--brand-soft); color: var(--brand); }
+.dl-tag-blue { background: var(--blue-soft); color: var(--blue); }
+.dl-card h3 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.dl-card p {
+  margin: 0 0 16px;
+  color: var(--ink-secondary);
+  font-size: 0.93rem;
+}
+.dl-list {
+  margin: 0 0 22px;
+  padding-left: 18px;
+  color: var(--ink-secondary);
+  font-size: 0.89rem;
+}
+.dl-list li { margin-bottom: 6px; }
+.dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.dl-size {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+
+/* Features Grid */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.feature-item {
+  padding: 24px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.feature-num {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand);
+  margin-bottom: 8px;
+}
+.feature-item h3 {
+  margin: 0 0 8px;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+.feature-item p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+/* Interactive Reference Tabs */
+.tab-bar {
+  display: inline-flex;
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.tab-btn {
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+.tab-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.ref-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.ref-table th, .ref-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.ref-table tr:last-child td { border-bottom: 0; }
+.ref-table th {
+  background: var(--surface-alt);
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.84rem;
+}
+.code-chip {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: var(--ink);
+}
+
+/* Checksums */
+.hash-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+.hash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  flex-wrap: wrap;
+}
+.hash-file {
+  font-weight: 600;
+  font-size: 0.88rem;
+  min-width: 230px;
+}
+.hash-val {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  word-break: break-all;
+  flex: 1;
+}
+.copy-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.copy-btn:hover { background: var(--surface-alt); }
+.copy-btn.copied {
+  background: var(--green-soft);
+  color: var(--green);
+  border-color: #86efac;
+}
+
+/* Security & SignPath Box */
+.policy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.policy-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 26px;
+}
+.policy-card h3 {
+  margin: 0 0 10px;
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+.policy-card p {
+  margin: 0 0 12px;
+  font-size: 0.92rem;
+  color: var(--ink-secondary);
+}
+.policy-card p:last-child { margin-bottom: 0; }
+.signpath-callout {
+  background: var(--surface-alt);
+  border-left: 3px solid var(--brand);
+  padding: 12px 14px;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.89rem;
+  color: var(--ink);
+  margin: 12px 0;
+}
+
+/* Footer */
+.site-footer {
+  padding: 36px 0 48px;
+  background: var(--bg);
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.footer-links a { color: var(--ink-secondary); }
+
+/* Language visibility */
+[data-lang="en"] { display: none; }
+body.lang-en [data-lang="vi"] { display: none; }
+body.lang-en [data-lang="en"] { display: revert; }
+
+@media (max-width: 860px) {
+  .hero-grid, .download-grid, .policy-grid { grid-template-columns: 1fr; }
+  .feature-grid { grid-template-columns: 1fr 1fr; }
+  .nav-links { display: none; }
+  .hero { padding: 48px 0 40px; }
+}
+@media (max-width: 560px) {
+  .feature-grid { grid-template-columns: 1fr; }
+  .win-checks { grid-template-columns: 1fr; }
+  .brand-sub { display: none; }
+}
+]]></b:skin>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" id="brand-home">
+        <svg width="30" height="30" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="vukBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E53935"/>
+      <stop offset="100%" stop-color="#991B1B"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#vukBg)"/>
+  <path d="M17 17H26.5L32 39.5L37.5 17H47L36.5 49H27.5L17 17Z" fill="#FFFFFF"/>
+  <path d="M47 11L48.5 14.5L52.2 14.8L49.4 17.3L50.2 21L47 19L43.8 21L44.6 17.3L41.8 14.8L45.5 14.5L47 11Z" fill="#FCD34D"/>
+</svg>
+        <span>vUnikey <span class="brand-sub">naha.com.vn</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#download"><span data-lang="vi">Tải xuống</span><span data-lang="en">Download</span></a>
+        <a href="#features"><span data-lang="vi">Tính năng</span><span data-lang="en">Features</span></a>
+        <a href="#guide"><span data-lang="vi">Bảng gõ &amp; Mã</span><span data-lang="en">Typing &amp; Encodings</span></a>
+        <a href="#security"><span data-lang="vi">Bảo mật &amp; Ký số</span><span data-lang="en">Security &amp; Signing</span></a>
+        <a href="https://github.com/aitranminhha/vUnikey" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn active" id="btn-lang-vi" onclick="setLang('vi')">VI</button>
+          <button type="button" class="lang-btn" id="btn-lang-en" onclick="setLang('en')">EN</button>
+        </div>
+        <a class="btn btn-primary btn-sm" href="#download" id="nav-download-btn">
+          <span data-lang="vi">Tải vUnikey</span><span data-lang="en">Download</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow">
+            <span data-lang="vi">Mã nguồn mở · Windows 10 / 11 · C++20 thuần</span>
+            <span data-lang="en">Open Source · Windows 10 / 11 · Pure C++20</span>
+          </p>
+          <h1>
+            <span data-lang="vi">vUnikey — Bộ gõ tiếng Việt gọn nhẹ, chuẩn xác cho người Việt</span>
+            <span data-lang="en">vUnikey — Lightweight, modern Vietnamese IME for Windows</span>
+          </h1>
+          <p class="hero-lead">
+            <span data-lang="vi">Kết hợp tốc độ gọn nhẹ của UniKey, sự đa dạng bảng mã của VietKey và kiến trúc Dual-Backend (Portable 1 file .exe + TSF gạch chân không nhảy chữ). Cam kết 100% không ghi lịch sử phím.</span>
+            <span data-lang="en">Built in pure C++20 with a dual-backend architecture: a single-file Portable Win32 executable and a modern COM Text Services Framework (TSF) DLL (x64/x86) with zero-Backspace composition and strict zero-keylogging privacy.</span>
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/aitranminhha/vUnikey/releases" target="_blank" rel="noopener" id="hero-download-btn">
+              <span data-lang="vi">Tải vUnikey v0.3.0-beta</span>
+              <span data-lang="en">Download vUnikey v0.3.0-beta</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/aitranminhha/vUnikey" target="_blank" rel="noopener" id="hero-github-btn">
+              <span data-lang="vi">Xem mã nguồn GitHub</span>
+              <span data-lang="en">View Source on GitHub</span>
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span><strong>MIT</strong> License</span>
+            <span><strong>395 KB</strong> Portable x64</span>
+            <span><strong>171/171</strong> Unit Tests Pass</span>
+            <span><strong>0</strong> Network / Keylogging</span>
+          </div>
+        </div>
+
+        <div class="win-mock" aria-label="vUnikey Settings Preview">
+          <div class="win-titlebar">
+            <span class="win-title-left">
+              <svg width="16" height="16" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="2" y="2" width="60" height="60" rx="14" fill="#C62828"/>
+                <path d="M17 17H26.5L32 39.5L37.5 17H47L36.5 49H27.5L17 17Z" fill="#FFFFFF"/>
+              </svg>
+              <span>Cấu hình vUnikey - v0.3.0</span>
+            </span>
+            <span aria-hidden="true">✕</span>
+          </div>
+          <div class="win-body">
+            <p class="win-heading">vUnikey — Bộ gõ tiếng Việt cho người Việt</p>
+            <div class="win-row">
+              <span class="win-label">Bảng mã:</span>
+              <div class="win-select">Unicode dựng sẵn (NFC)</div>
+            </div>
+            <div class="win-row">
+              <span class="win-label">Kiểu gõ:</span>
+              <div class="win-select">Telex &#160;|&#160; Phím chuyển: Ctrl+Shift</div>
+            </div>
+            <div class="win-checks">
+              <div class="win-check"><span class="chk-box">✓</span><span>Bỏ dấu tự do</span></div>
+              <div class="win-check"><span class="chk-box">✓</span><span>Telex mở rộng (w → ư)</span></div>
+              <div class="win-check"><span class="chk-box">✓</span><span>Đặt dấu kiểu mới (oà, uý)</span></div>
+              <div class="win-check"><span class="chk-box">✓</span><span>Sửa gợi ý URL (Chrome/Edge)</span></div>
+              <div class="win-check"><span class="chk-box">✓</span><span>Kiểm tra chính tả &amp; khôi phục</span></div>
+              <div class="win-check"><span class="chk-box">✓</span><span>Bảo vệ ô mật khẩu (tự tắt V)</span></div>
+            </div>
+            <div class="win-footer">
+              <div class="tray-demo">
+                <button type="button" class="tray-badge tray-v" id="demo-tray-btn" onclick="toggleTrayDemo()" title="Click to toggle V/E">V</button>
+                <span id="demo-tray-text">Khay hệ thống: Tiếng Việt (bấm thử)</span>
+              </div>
+              <span>© <a href="#top">www.vUnikey.naha.com.vn</a></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="download">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span data-lang="vi">Tải xuống chính thức</span>
+            <span data-lang="en">Official Downloads</span>
+          </h2>
+          <p>
+            <span data-lang="vi">Toàn bộ bản phát hành được biên dịch tự động từ mã nguồn công khai qua GitHub Actions (MSVC /MT, không cần cài VC++ Redistributable) kèm mã kiểm tra toàn vẹn SHA-256.</span>
+            <span data-lang="en">All builds are compiled directly from public source via GitHub Actions (MSVC /MT, zero external runtime dependencies) with verifiable SHA-256 checksums.</span>
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <article class="dl-card featured">
+            <div>
+              <span class="dl-tag dl-tag-red">
+                <span data-lang="vi">Khuyên dùng · Chạy ngay</span>
+                <span data-lang="en">Recommended · Zero Install</span>
+              </span>
+              <h3>vUnikey Portable (Windows x64 / x86)</h3>
+              <p>
+                <span data-lang="vi">Chỉ 1 file .exe duy nhất, giải nén chạy ngay không cần cài đặt hay quyền quản trị. Đã tối ưu cho Chrome, Edge, Word và Windows 11 Notepad.</span>
+                <span data-lang="en">Single portable executable with no installation required. Tuned for Chrome, Microsoft Edge, Word, and Windows 11 Notepad.</span>
+              </p>
+              <ul class="dl-list">
+                <li><span data-lang="vi">Hỗ trợ Telex, VNI, VIQR · NFC, NFD, TCVN3, VNI Windows</span><span data-lang="en">Telex, VNI, VIQR · Unicode NFC/NFD, TCVN3, VNI Windows</span></li>
+                <li><span data-lang="vi">Chuyển mã nhanh Clipboard (Ctrl+Shift+F6) &amp; Gõ tắt Macro</span><span data-lang="en">Quick Clipboard Converter (Ctrl+Shift+F6) &amp; Text Macros</span></li>
+                <li><span data-lang="vi">Lưu cấu hình gọn vào file vUnikey.ini cạnh chương trình</span><span data-lang="en">Stores portable settings in vUnikey.ini next to the executable</span></li>
+              </ul>
+            </div>
+            <div class="dl-actions">
+              <a class="btn btn-primary" href="https://github.com/aitranminhha/vUnikey/releases" target="_blank" rel="noopener" id="dl-portable-btn">
+                <span data-lang="vi">Tải Portable (.zip)</span><span data-lang="en">Download Portable (.zip)</span>
+              </a>
+              <span class="dl-size">x64: 216 KB · x86: 197 KB</span>
+            </div>
+          </article>
+
+          <article class="dl-card">
+            <div>
+              <span class="dl-tag dl-tag-blue">
+                <span data-lang="vi">TSF Hiện đại · 0 Backspace</span>
+                <span data-lang="en">Modern TSF · Zero Backspace</span>
+              </span>
+              <h3>vUnikey Standard Setup (EXE + TSF DLL x64/x86)</h3>
+              <p>
+                <span data-lang="vi">Bộ cài Inno Setup tích hợp bộ máy Text Services Framework (COM DLL 64-bit &amp; 32-bit), gạch chân chữ đang gõ trực tiếp như bộ gõ mặc định của Windows.</span>
+                <span data-lang="en">Inno Setup installer bundling both 64-bit and 32-bit COM TSF DLLs with native underlined composition and AppContainer permissions.</span>
+              </p>
+              <ul class="dl-list">
+                <li><span data-lang="vi">Thay thế trực tiếp chuỗi gạch chân, loại bỏ hoàn toàn nhảy chữ</span><span data-lang="en">Direct composition string editing without sending Backspace</span></li>
+                <li><span data-lang="vi">Tự động cấp quyền RX cho ALL APPLICATION PACKAGES (UWP/Edge)</span><span data-lang="en">Automatic RX ACL setup for ALL APPLICATION PACKAGES</span></li>
+                <li><span data-lang="vi">Đồng bộ V/E thời gian thực qua Shared Memory, chống xử lý kép</span><span data-lang="en">Real-time V/E sync via Shared Memory with anti-double-hook guard</span></li>
+              </ul>
+            </div>
+            <div class="dl-actions">
+              <a class="btn btn-secondary" href="https://github.com/aitranminhha/vUnikey/releases" target="_blank" rel="noopener" id="dl-installer-btn">
+                <span data-lang="vi">Xem bản cài đặt (Releases)</span><span data-lang="en">View Installer on GitHub</span>
+              </a>
+              <span class="dl-size">Setup: 2.3 MB</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="hash-list" aria-label="SHA-256 Checksums">
+          <div class="hash-row">
+            <span class="hash-file">vUnikey-Portable-x64.zip</span>
+            <code class="hash-val">6bcb62600e3e066143b4937a94063d9697122d6b028e020d8e3749d641451244</code>
+            <button type="button" class="copy-btn" onclick="copyHash(this, '6bcb62600e3e066143b4937a94063d9697122d6b028e020d8e3749d641451244')">Copy SHA-256</button>
+          </div>
+          <div class="hash-row">
+            <span class="hash-file">vUnikey-Setup-v1.0.0.exe</span>
+            <code class="hash-val">df8459312daadec0752bf48f51eeff6bfec084f58544eedd1cfb11ba3218fa49</code>
+            <button type="button" class="copy-btn" onclick="copyHash(this, 'df8459312daadec0752bf48f51eeff6bfec084f58544eedd1cfb11ba3218fa49')">Copy SHA-256</button>
+          </div>
+          <div class="hash-row">
+            <span class="hash-file">vUnikeyTSF64.dll</span>
+            <code class="hash-val">26034daa373f7b6e7902b581013c25b3a3dca2bed8278032ba337fc02ebbf511</code>
+            <button type="button" class="copy-btn" onclick="copyHash(this, '26034daa373f7b6e7902b581013c25b3a3dca2bed8278032ba337fc02ebbf511')">Copy SHA-256</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span data-lang="vi">Kiến trúc 3 tầng — Siêu nhẹ nhưng chuẩn xác</span>
+            <span data-lang="en">Clean 3-Module Architecture</span>
+          </h2>
+          <p>
+            <span data-lang="vi">Được thiết kế tách bạch ngay từ đầu để dễ kiểm thử, mở rộng lâu dài và tối ưu tốc độ phản hồi dưới 0.001 ms mỗi phím.</span>
+            <span data-lang="en">Designed with strict separation of concerns for cross-platform testing, maintainability, and sub-millisecond keystroke latency.</span>
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="feature-num">01 / CORE C++20</div>
+            <h3><span data-lang="vi">Lõi vUnikeyCore thuần C++</span><span data-lang="en">Pure C++20 Core Engine</span></h3>
+            <p><span data-lang="vi">Không phụ thuộc Windows API. Xử lý Telex, VNI, VIQR, bỏ dấu tự do, quy tắc dấu cũ/mới và bộ luật chính tả tiếng Việt chuẩn xác.</span><span data-lang="en">Zero Win32 dependencies. Implements Telex, VNI, VIQR, free tone placement, old/new tone rules, and Vietnamese phonotactic spell-checking.</span></p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">02 / DUAL BACKEND</div>
+            <h3><span data-lang="vi">Song song Portable &amp; TSF</span><span data-lang="en">Dual Hook + TSF Backend</span></h3>
+            <p><span data-lang="vi">Dùng bản Portable 1 file .exe khi cần sự tiện lợi, hoặc kích hoạt vUnikeyTSF (x64 &amp; x86) để gạch chân composition không gửi Backspace.</span><span data-lang="en">Run the single-file Portable build anywhere or install the native TSF COM DLLs for underlined composition without Backspace glitches.</span></p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">03 / ENCODINGS</div>
+            <h3><span data-lang="vi">Đa bảng mã &amp; Chuyển mã nhanh</span><span data-lang="en">4 Encodings &amp; Clipboard Tool</span></h3>
+            <p><span data-lang="vi">Hỗ trợ đầy đủ 134 ký tự có dấu trên Unicode NFC, Unicode NFD, TCVN3 (.VnTime/.VnTimeH) và VNI Windows (VNI-Times) kèm tổ hợp Ctrl+Shift+F6.</span><span data-lang="en">Lossless 134-character round-trip tables across Unicode NFC, Unicode NFD, TCVN3 (ABC), and VNI Windows with instant Clipboard conversion.</span></p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">04 / SMART RESTORE</div>
+            <h3><span data-lang="vi">Tự khôi phục từ tiếng Anh</span><span data-lang="en">Smart Auto-Restore</span></h3>
+            <p><span data-lang="vi">Gõ thoải mái Microsoft, Windows, Excel, www.vUnikey.naha.com.vn ở chế độ V mà không biến dạng chữ, vẫn tôn trọng thao tác gõ lặp thoát dấu.</span><span data-lang="en">Automatically restores non-Vietnamese words while respecting intentional double-tap escapes and domain names.</span></p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">05 / WIN32 UI</div>
+            <h3><span data-lang="vi">Giao diện Win32 thuần sắc nét</span><span data-lang="en">Crisp Native Win32 UI</span></h3>
+            <p><span data-lang="vi">Mở tức thì dưới 30 ms, hỗ trợ màn hình DPI cao (Per-Monitor DPI v2), biểu tượng khay hệ thống V đỏ / E xanh quen thuộc.</span><span data-lang="en">Instant startup under 30 ms with Per-Monitor DPI v2 clarity and crisp red V / blue E System Tray badges.</span></p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">06 / MACRO</div>
+            <h3><span data-lang="vi">Gõ tắt tương thích UniKey</span><span data-lang="en">UniKey-Compatible Macros</span></h3>
+            <p><span data-lang="vi">Nạp trực tiếp file macros.txt chuẩn UniKey, tự giữ đúng định dạng chữ thường/Hoa/HOA và chống bung macro nhầm trong tên miền (.vn).</span><span data-lang="en">Direct support for UniKey macro files with automatic case preservation and domain-extension guards.</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="guide">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span data-lang="vi">Tra cứu nhanh kiểu gõ &amp; phím tắt</span>
+            <span data-lang="en">Quick Typing &amp; Shortcut Reference</span>
+          </h2>
+          <p>
+            <span data-lang="vi">Chuyển nhanh giữa 3 kiểu gõ phổ biến nhất và 4 bảng mã tiếng Việt ngay từ khay hệ thống.</span>
+            <span data-lang="en">Switch seamlessly between Telex, VNI, VIQR and all four Vietnamese encodings from the system tray.</span>
+          </p>
+        </div>
+
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" onclick="openTab('tab-telex', this)">Telex</button>
+          <button type="button" class="tab-btn" onclick="openTab('tab-vni', this)">VNI</button>
+          <button type="button" class="tab-btn" onclick="openTab('tab-viqr', this)">VIQR</button>
+          <button type="button" class="tab-btn" onclick="openTab('tab-keys', this)"><span data-lang="vi">Phím tắt</span><span data-lang="en">Shortcuts</span></button>
+        </div>
+
+        <div class="tab-panel active" id="tab-telex">
+          <div class="ref-table-wrap">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th><span data-lang="vi">Chức năng</span><span data-lang="en">Function</span></th>
+                  <th><span data-lang="vi">Phím bấm</span><span data-lang="en">Keys</span></th>
+                  <th><span data-lang="vi">Ví dụ</span><span data-lang="en">Example</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><span data-lang="vi">Dấu thanh (sắc, huyền, hỏi, ngã, nặng, xóa dấu)</span><span data-lang="en">Tones (acute, grave, hook, tilde, dot, clear)</span></td><td><span class="code-chip">s</span> <span class="code-chip">f</span> <span class="code-chip">r</span> <span class="code-chip">x</span> <span class="code-chip">j</span> <span class="code-chip">z</span></td><td><span class="code-chip">Tieengs Vieejt</span> → <strong>Tiếng Việt</strong></td></tr>
+                <tr><td><span data-lang="vi">Dấu mũ &amp; chữ đ (â, ê, ô, đ)</span><span data-lang="en">Circumflex &amp; d-stroke</span></td><td><span class="code-chip">aa</span> <span class="code-chip">ee</span> <span class="code-chip">oo</span> <span class="code-chip">dd</span></td><td><span class="code-chip">ddi hojc</span> → <strong>đi học</strong></td></tr>
+                <tr><td><span data-lang="vi">Dấu trăng / móc (ă, ơ, ư)</span><span data-lang="en">Breve &amp; Horn</span></td><td><span class="code-chip">aw</span> <span class="code-chip">ow</span> <span class="code-chip">uw</span> <span class="code-chip">w</span></td><td><span class="code-chip">dduowcj</span> → <strong>được</strong></td></tr>
+                <tr><td><span data-lang="vi">Quy tắc dấu Cũ vs Mới</span><span data-lang="en">Old vs New Tone Style</span></td><td><span class="code-chip">hoaf</span> / <span class="code-chip">thuys</span></td><td><strong>hòa, thúy</strong> (Cũ) · <strong>hoà, thuý</strong> (Mới)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-vni">
+          <div class="ref-table-wrap">
+            <table class="ref-table">
+              <thead><tr><th>Function</th><th>Keys</th><th>Example</th></tr></thead>
+              <tbody>
+                <tr><td>Dấu thanh (sắc, huyền, hỏi, ngã, nặng, xóa dấu)</td><td><span class="code-chip">1</span> <span class="code-chip">2</span> <span class="code-chip">3</span> <span class="code-chip">4</span> <span class="code-chip">5</span> <span class="code-chip">0</span></td><td><span class="code-chip">Tie6ng1 Vie6t5</span> → <strong>Tiếng Việt</strong></td></tr>
+                <tr><td>Dấu mũ (â, ê, ô) · Móc (ơ, ư) · Trăng (ă) · Chữ đ</td><td><span class="code-chip">6</span> <span class="code-chip">7</span> <span class="code-chip">8</span> <span class="code-chip">9</span></td><td><span class="code-chip">d9u7o7c5</span> → <strong>được</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-viqr">
+          <div class="ref-table-wrap">
+            <table class="ref-table">
+              <thead><tr><th>Function</th><th>Keys</th><th>Example</th></tr></thead>
+              <tbody>
+                <tr><td>Dấu thanh (sắc, huyền, hỏi, ngã, nặng)</td><td><span class="code-chip">'</span> <span class="code-chip">`</span> <span class="code-chip">?</span> <span class="code-chip">~</span> <span class="code-chip">.</span></td><td><span class="code-chip">Tie^ng' Vie^t.</span> → <strong>Tiếng Việt</strong></td></tr>
+                <tr><td>Mũ (^) · Trăng (() · Móc (+/*) · Đ (dd) · Thoát (\)</td><td><span class="code-chip">^</span> <span class="code-chip">(</span> <span class="code-chip">+</span> <span class="code-chip">dd</span> <span class="code-chip">\</span></td><td><span class="code-chip">ddu+o+c.</span> → <strong>được</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-keys">
+          <div class="ref-table-wrap">
+            <table class="ref-table">
+              <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td><span class="code-chip">Ctrl + Shift</span> / <span class="code-chip">Alt + Z</span></td><td>Chuyển nhanh chế độ Tiếng Việt (V) ↔ Tiếng Anh (E)</td></tr>
+                <tr><td><span class="code-chip">Ctrl + Shift + F6</span></td><td>Mở công cụ Chuyển mã Clipboard (NFC ↔ NFD ↔ TCVN3 ↔ VNI Windows)</td></tr>
+                <tr><td><span class="code-chip">Shift</span> (nhấn nhả đơn, tùy chọn)</td><td>Hoàn nguyên từ vừa gõ về chuỗi phím gốc (hữu ích khi lập trình)</td></tr>
+                <tr><td><span class="code-chip">Win + Space</span> (chế độ TSF)</td><td>Chọn bộ gõ <strong>vUnikey - Bo go tieng Viet (TSF)</strong> trên Windows 10/11</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="security">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span data-lang="vi">Bảo mật tuyệt đối &amp; Chính sách ký số mã nguồn mở</span>
+            <span data-lang="en">Zero-Keylogging Privacy &amp; Code Signing Policy</span>
+          </h2>
+          <p>
+            <span data-lang="vi">Minh bạch 100% từ dòng mã nguồn C++ tới tệp thực thi phát hành.</span>
+            <span data-lang="en">Full transparency from open-source C++ code to reproducible GitHub Actions releases.</span>
+          </p>
+        </div>
+
+        <div class="policy-grid">
+          <div class="policy-card">
+            <h3><span data-lang="vi">Cam kết Zero Keylogging &amp; Ngoại tuyến</span><span data-lang="en">Zero Keylogging &amp; Offline Guarantee</span></h3>
+            <p><span data-lang="vi">vUnikey không ghi lịch sử phím ra ổ cứng, không gửi dữ liệu gõ qua Internet và tự động tắt bỏ dấu khi nhập mật khẩu.</span><span data-lang="en">vUnikey never logs keystrokes to disk, makes zero network connections, and automatically suspends Vietnamese composition in password fields.</span></p>
+            <p>
+              <a href="https://github.com/aitranminhha/vUnikey/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy Policy (PRIVACY.md)</a> ·
+              <a href="https://github.com/aitranminhha/vUnikey/blob/main/SECURITY.md" target="_blank" rel="noopener">Security Policy (SECURITY.md)</a>
+            </p>
+          </div>
+
+          <div class="policy-card">
+            <h3><span data-lang="vi">Chứng nhận Ký số (Code Signing Policy)</span><span data-lang="en">Code Signing Policy</span></h3>
+            <div class="signpath-callout">
+              Free code signing provided by <a href="https://signpath.io/" target="_blank" rel="noopener">SignPath.io</a>, certificate by <a href="https://signpath.org/" target="_blank" rel="noopener">SignPath Foundation</a>.
+            </div>
+            <p>
+              <span data-lang="vi">Mọi bản build phát hành chính thức đều được tạo tự động trên GitHub Actions từ kho mã nguồn công khai theo giấy phép MIT.</span>
+              <span data-lang="en">Official release artifacts are built exclusively from the public MIT-licensed repository via GitHub Actions.</span>
+            </p>
+            <p>
+              <a href="https://github.com/aitranminhha/vUnikey/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> ·
+              <a href="https://github.com/aitranminhha/vUnikey/actions" target="_blank" rel="noopener">GitHub Actions CI</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>© 2026 <strong>vUnikey</strong> · <a href="https://www.vunikey.naha.com.vn">www.vUnikey.naha.com.vn</a></div>
+      <div class="footer-links">
+        <a href="https://github.com/aitranminhha/vUnikey" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/aitranminhha/vUnikey/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/aitranminhha/vUnikey/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy Policy</a>
+        <a href="https://github.com/aitranminhha/vUnikey/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+        <a href="https://github.com/aitranminhha/vUnikey/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <div style='display:none'>
+    <b:section id='main-blogger-required' showaddelement='no'/>
+  </div>
+  <script>//<![CDATA[
+function setLang(lang) {
+  document.body.classList.toggle('lang-en', lang === 'en');
+  document.documentElement.lang = lang;
+  document.getElementById('btn-lang-vi').classList.toggle('active', lang === 'vi');
+  document.getElementById('btn-lang-en').classList.toggle('active', lang === 'en');
+}
+
+function openTab(panelId, btn) {
+  var panels = document.querySelectorAll('.tab-panel');
+  for (var i = 0; i < panels.length; i++) panels[i].classList.remove('active');
+  var btns = document.querySelectorAll('.tab-btn');
+  for (var j = 0; j < btns.length; j++) btns[j].classList.remove('active');
+  document.getElementById(panelId).classList.add('active');
+  btn.classList.add('active');
+}
+
+function toggleTrayDemo() {
+  var btn = document.getElementById('demo-tray-btn');
+  var txt = document.getElementById('demo-tray-text');
+  var isV = btn.classList.contains('tray-v');
+  if (isV) {
+    btn.classList.remove('tray-v');
+    btn.classList.add('tray-e');
+    btn.textContent = 'E';
+    txt.textContent = 'Khay hệ thống: Tiếng Anh (E)';
+  } else {
+    btn.classList.remove('tray-e');
+    btn.classList.add('tray-v');
+    btn.textContent = 'V';
+    txt.textContent = 'Khay hệ thống: Tiếng Việt (V)';
+  }
+}
+
+function copyHash(btn, value) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(value).then(function() {
+      var orig = btn.textContent;
+      btn.textContent = 'Đã copy ✓';
+      btn.classList.add('copied');
+      setTimeout(function() {
+        btn.textContent = orig;
+        btn.classList.remove('copied');
+      }, 1600);
+    });
+  }
+}
+//]]></script>
+</body>
+</html>
