@@ -1,0 +1,117 @@
+name: Build & Test vUnikey
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  linux-core-ci:
+    name: Linux Core (Pure C++20 Check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure vUnikeyCore + Tests
+        run: cmake --preset linux-core-ci
+      - name: Build
+        run: cmake --build --preset linux-core-ci
+      - name: Run Unit Tests
+        run: ctest --preset linux-core-ci --output-on-failure
+
+  windows-x64:
+    name: Windows x64 (Portable EXE + vUnikeyTSF64.dll)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (x64 Release)
+        run: cmake --preset windows-x64-release
+      - name: Build
+        run: cmake --build --preset windows-x64-release --config Release
+      - name: Run Core Unit Tests
+        run: ctest --test-dir build/x64-release -C Release --output-on-failure
+      - name: Stage x64 Artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/x64-release/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-x64.exe
+          Copy-Item build/x64-release/src/vUnikeyTSF/Release/vUnikeyTSF64.dll dist/vUnikeyTSF64.dll
+          Compress-Archive -Path dist/vUnikey-x64.exe, README.md -DestinationPath dist/vUnikey-Portable-x64.zip -Force
+      - name: Upload x64 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vUnikey-x64
+          path: dist/*
+
+  windows-x86:
+    name: Windows x86 (Portable EXE + vUnikeyTSF32.dll)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (Win32 Release)
+        run: cmake --preset windows-x86-release
+      - name: Build
+        run: cmake --build --preset windows-x86-release --config Release
+      - name: Stage x86 Artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/x86-release/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-x86.exe
+          Copy-Item build/x86-release/src/vUnikeyTSF/Release/vUnikeyTSF32.dll dist/vUnikeyTSF32.dll
+          Compress-Archive -Path dist/vUnikey-x86.exe, README.md -DestinationPath dist/vUnikey-Portable-x86.zip -Force
+      - name: Upload x86 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vUnikey-x86
+          path: dist/*
+
+  package-release:
+    name: Package Installer + SHA-256 (SignPath Ready)
+    needs: [ linux-core-ci, windows-x64, windows-x86 ]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vUnikey-x64
+          path: dist_release
+      - uses: actions/download-artifact@v4
+        with:
+          name: vUnikey-x86
+          path: dist_release
+      - name: Build Inno Setup Installer
+        shell: pwsh
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/vUnikey.iss
+            Copy-Item packaging/Output/*.exe dist_release/ -Force
+          } else {
+            Write-Host "Inno Setup 6 not preinstalled; installing via choco..."
+            choco install innosetup -y --no-progress
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/vUnikey.iss
+            Copy-Item packaging/Output/*.exe dist_release/ -Force
+          }
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          Get-ChildItem dist_release -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Set-Content dist_release/SHA256SUMS.txt
+          Get-Content dist_release/SHA256SUMS.txt
+      # Uncomment after SignPath Foundation approves the public repository (see docs/Huong_Dan_SignPath_Va_Phat_Hanh_v1.0.md):
+      # - name: Submit Release Signing Request (SignPath.io)
+      #   uses: SignPath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+      #     project-slug: vunikey
+      #     signing-policy-slug: release-signing
+      #     github-artifact-id: ...
+      - name: Upload Final Release Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: vUnikey-Release-Bundle
+          path: dist_release/*

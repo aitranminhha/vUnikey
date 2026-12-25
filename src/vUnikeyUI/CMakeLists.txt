@@ -1,0 +1,31 @@
+add_executable(vUnikey WIN32
+    src/app_config.cpp
+    src/clipboard_converter.cpp
+    src/tray_icon.cpp
+    src/settings_dialog.cpp
+    src/main.cpp
+    vUnikey.rc
+)
+
+target_compile_definitions(vUnikey PRIVATE UNICODE _UNICODE)
+
+target_link_libraries(vUnikey
+    PRIVATE
+        vUnikeyHook
+        vUnikeyCore
+        user32
+        gdi32
+        shell32
+        advapi32
+        comctl32
+        ole32
+)
+
+if(MINGW)
+    target_link_options(vUnikey PRIVATE -static -static-libgcc -static-libstdc++ -municode -mwindows)
+elseif(MSVC)
+    # Tắt tự động nhúng manifest của MSVC vì đã nhúng thủ công trong vUnikey.rc
+    target_link_options(vUnikey PRIVATE /MANIFEST:NO)
+endif()
+
+target_compile_features(vUnikey PRIVATE cxx_std_20)

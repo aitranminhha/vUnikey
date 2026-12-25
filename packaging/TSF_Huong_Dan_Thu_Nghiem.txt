@@ -1,0 +1,16 @@
+HƯỚNG DẪN THỬ NGHIỆM NHANH vUnikeyTSF (GĐ 3 — Gạch chân, 0 Backspace)
+======================================================================
+
+1. Giải nén file vUnikey-TSF-Preview-v0.3.0-beta.zip vào 1 thư mục (vd: C:\Temp\vUnikeyTSF).
+2. Mở PowerShell với quyền Administrator, chạy:
+      cd C:\Temp\vUnikeyTSF
+      powershell -ExecutionPolicy Bypass -File .\register_tsf.ps1
+3. Script sẽ tự động:
+   - Copy vUnikeyTSF64.dll & vUnikeyTSF32.dll vào C:\Program Files\vUnikey\
+   - Cấp quyền RX cho ALL APPLICATION PACKAGES (để Edge/Win11 Notepad/UWP nạp được DLL)
+   - Đăng ký cả 64-bit và 32-bit vào hệ thống TSF (Vietnamese 0x042A)
+4. Chạy vUnikey-x64.exe (để đồng bộ V/E & cấu hình qua Shared Memory).
+5. Bấm Win + Space (hoặc biểu tượng ngôn ngữ góc phải) -> chọn "vUnikey - Bo go tieng Viet (TSF)".
+   - Khi vUnikeyTSF đang giữ focus ở ứng dụng nào, vUnikeyHook tự động nhường phím (không bao giờ xử lý kép!).
+6. Để gỡ bỏ hoàn toàn, mở PowerShell Admin và chạy:
+      powershell -ExecutionPolicy Bypass -File .\unregister_tsf.ps1

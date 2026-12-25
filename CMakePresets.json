@@ -1,0 +1,46 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "windows-x64-release",
+      "displayName": "Windows x64 Release (MSVC)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/x64-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "windows-x86-release",
+      "displayName": "Windows x86 Release (MSVC - WOW64 TSF)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/x86-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-core-ci",
+      "displayName": "Linux Core CI (Pure C++20 Check)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-core",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VUNIKEY_BUILD_HOOK": "OFF",
+        "VUNIKEY_BUILD_TSF": "OFF",
+        "VUNIKEY_BUILD_UI": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-x64-release", "configurePreset": "windows-x64-release", "configuration": "Release" },
+    { "name": "windows-x86-release", "configurePreset": "windows-x86-release", "configuration": "Release" },
+    { "name": "linux-core-ci", "configurePreset": "linux-core-ci" }
+  ],
+  "testPresets": [
+    { "name": "windows-x64-release", "configurePreset": "windows-x64-release", "configuration": "Release" },
+    { "name": "linux-core-ci", "configurePreset": "linux-core-ci" }
+  ]
+}

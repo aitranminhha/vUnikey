@@ -1,0 +1,27 @@
+# Build directories
+build/
+out/
+dist/
+dist_*/
+packaging/Output/
+
+# IDE & Editor files
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+
+# Runtime config / temporary files
+vUnikey.ini
+vUnikey_diag.txt
+*.log
+*.tmp
+*.pdb
+*.ilk
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
