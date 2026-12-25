@@ -3,6 +3,7 @@ add_executable(vUnikey WIN32
     src/clipboard_converter.cpp
     src/macro_dialog.cpp
     src/smart_switch_dialog.cpp
+    src/ai_dialog.cpp
     src/updater.cpp
     src/tray_icon.cpp
     src/settings_dialog.cpp
@@ -15,6 +16,7 @@ target_compile_definitions(vUnikey PRIVATE UNICODE _UNICODE)
 target_link_libraries(vUnikey
     PRIVATE
         vUnikeyHook
+        vUnikeyAI
         vUnikeyCore
         user32
         gdi32

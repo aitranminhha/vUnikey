@@ -20,6 +20,7 @@ else()
 endif()
 
 add_subdirectory(src/vUnikeyCore)
+add_subdirectory(src/vUnikeyAI)
 
 if(WIN32)
     # Enable as modules are implemented in Phases 2 & 3

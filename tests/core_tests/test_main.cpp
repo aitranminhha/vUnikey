@@ -1,3 +1,4 @@
+#include "vunikey/ai/ai_protocol.hpp"
 #include "vunikey/converter.hpp"
 #include "vunikey/engine.hpp"
 #include "vunikey/macro.hpp"
@@ -423,6 +424,52 @@ void TestPerformance() {
     CheckTrue("Latency < 0.05 ms/keystroke", msPerKey < 0.05);
 }
 
+void TestAiBridgeProtocolAndPrivacy() {
+    using namespace vunikey::ai;
+
+    // 1. Local-only pipe validation (P7-03)
+    CheckTrue("AI Pipe local default valid", IsLocalOnlyPipeName(kDefaultPipeName));
+    CheckTrue("AI Pipe local custom valid", IsLocalOnlyPipeName(R"(\\.\pipe\MyLocalNahaAI)"));
+    CheckTrue("AI Pipe remote UNC rejected", !IsLocalOnlyPipeName(R"(\\192.168.1.5\pipe\NahaAI)"));
+    CheckTrue("AI Pipe path traversal rejected", !IsLocalOnlyPipeName(R"(\\.\pipe\..\evil)"));
+    CheckTrue("AI Pipe empty rejected", !IsLocalOnlyPipeName(""));
+
+    // 2. Privacy filter for sensitive apps, incognito & banking windows (P7-03)
+    CheckTrue("Privacy blocks KeePassXC", IsSensitiveWindowOrProcess("keepassxc.exe", "Passwords.kdbx"));
+    CheckTrue("Privacy blocks 1Password", IsSensitiveWindowOrProcess("1Password.exe", "Vault"));
+    CheckTrue("Privacy blocks Chrome Incognito", IsSensitiveWindowOrProcess("chrome.exe", "New Tab - Incognito"));
+    CheckTrue("Privacy blocks Edge InPrivate", IsSensitiveWindowOrProcess("msedge.exe", "Tab mới - InPrivate"));
+    CheckTrue("Privacy blocks Vietnamese Incognito", IsSensitiveWindowOrProcess("chrome.exe", "Cửa sổ ẩn danh - Google Chrome"));
+    CheckTrue("Privacy blocks Vietcombank", IsSensitiveWindowOrProcess("msedge.exe", "VCB Digibank - Vietcombank"));
+    CheckTrue("Privacy blocks Banking title", IsSensitiveWindowOrProcess("chrome.exe", "Ngân hàng điện tử - Đăng nhập"));
+    CheckTrue("Privacy allows normal Word doc", !IsSensitiveWindowOrProcess("winword.exe", "Báo cáo tổng kết 2026 - Word"));
+    CheckTrue("Privacy allows normal Notepad", !IsSensitiveWindowOrProcess("notepad.exe", "ghi_chu.txt - Notepad"));
+
+    // 3. JSON-Lines request serialization & response parsing (P7-01)
+    SuggestionContext ctx{};
+    ctx.currentWord = Utf8ToUtf16("tiếng");
+    ctx.precedingText = Utf8ToUtf16("Gõ \"nhanh\"");
+    const std::string req = SerializeAiRequest(42, ctx, true);
+    CheckTrue("AI req contains req_id 42", req.find("\"req_id\":42") != std::string::npos);
+    CheckTrue("AI req contains local_only true", req.find("\"local_only\":true") != std::string::npos);
+    CheckTrue("AI req escapes quotes", req.find("\\\"nhanh\\\"") != std::string::npos);
+    CheckTrue("AI req newline terminated", !req.empty() && req.back() == '\n');
+
+    const std::string resp =
+        "{\"v\":1,\"req_id\":42,\"suggestions\":["
+        "{\"text\":\"tiếng Việt\",\"reason\":\"ngữ cảnh\",\"score\":0.96},"
+        "{\"text\":\"tiếng Anh\",\"reason\":\"gợi ý\",\"score\":0.72}"
+        "]}\n";
+    const auto items = ParseAiResponse(resp);
+    CheckTrue("AI resp parsed 2 items", items.size() == 2);
+    if (items.size() == 2) {
+        CheckEq("AI item 0 text", Utf16ToUtf8(items[0].text), "tiếng Việt");
+        CheckEq("AI item 0 reason", Utf16ToUtf8(items[0].reason), "ngữ cảnh");
+        CheckTrue("AI item 0 confidence > 0.9", items[0].confidence > 0.9f);
+        CheckEq("AI item 1 text", Utf16ToUtf8(items[1].text), "tiếng Anh");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -434,6 +481,7 @@ int main() {
     TestBackspaceAndRestoreRaw();
     TestEncodingRoundTrips134();
     TestMacros();
+    TestAiBridgeProtocolAndPrivacy();
     TestPerformance();
 
     std::cout << "\n=== vUnikeyCore Test Results ===\n";

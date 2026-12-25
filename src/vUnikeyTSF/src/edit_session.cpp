@@ -197,4 +197,47 @@ HRESULT STDMETHODCALLTYPE EndCompositionSession::DoEditSession(TfEditCookie ec) 
     return S_OK;
 }
 
+// -----------------------------------------------------------------------------
+
+QueryCaretRectSession::QueryCaretRectSession(
+    TextService* service, ITfContext* context, RECT* outRect, bool* outOk)
+    : EditSessionBase(service, context), outRect_(outRect), outOk_(outOk) {}
+
+HRESULT STDMETHODCALLTYPE QueryCaretRectSession::DoEditSession(TfEditCookie ec) {
+    if (outOk_) *outOk_ = false;
+    if (!context_ || !outRect_) {
+        return S_OK;
+    }
+
+    ITfContextView* view = nullptr;
+    if (FAILED(context_->GetActiveView(&view)) || !view) {
+        return S_OK;
+    }
+
+    ITfRange* range = nullptr;
+    if (service_ && service_->GetComposition()) {
+        service_->GetComposition()->GetRange(&range);
+    }
+    if (!range) {
+        TF_SELECTION sel{};
+        ULONG fetched = 0;
+        if (SUCCEEDED(context_->GetSelection(ec, TF_DEFAULT_SELECTION, 1, &sel, &fetched)) && fetched > 0) {
+            range = sel.range;
+        }
+    }
+
+    if (range) {
+        RECT rc{};
+        BOOL clipped = FALSE;
+        if (SUCCEEDED(view->GetTextExt(ec, range, &rc, &clipped))) {
+            *outRect_ = rc;
+            if (outOk_) *outOk_ = true;
+        }
+        range->Release();
+    }
+
+    view->Release();
+    return S_OK;
+}
+
 } // namespace vunikey::tsf

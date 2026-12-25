@@ -8,6 +8,9 @@ namespace vunikey::hook {
 // Lấy tên file .exe của cửa sổ đang active dạng chữ thường UTF-8 (vd: "chrome.exe")
 std::string GetActiveProcessNameLower();
 
+// Lấy tiêu đề cửa sổ đang active dạng UTF-8 để kiểm tra lọc quyền riêng tư AI (ẩn danh / ngân hàng)
+std::string GetActiveWindowTitleUtf8();
+
 // Kiểm tra tiến trình có thuộc nhóm trình duyệt có thanh địa chỉ autocomplete không
 bool IsBrowserProcess(std::string_view exeNameLower) noexcept;
 

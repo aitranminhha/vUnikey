@@ -1,3 +1,4 @@
+#include "ai_dialog.hpp"
 #include "app_config.hpp"
 #include "clipboard_converter.hpp"
 #include "macro_dialog.hpp"
@@ -5,6 +6,7 @@
 #include "smart_switch_dialog.hpp"
 #include "tray_icon.hpp"
 #include "updater.hpp"
+#include "vunikey/ai/suggestion_popup.hpp"
 #include "vunikey/hook/keyboard_hook.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -52,6 +54,7 @@ using namespace vunikey::ui;
 struct AppState {
     AppSettings settings{};
     TrayIcon tray{};
+    vunikey::ai::SuggestionPopup aiPopup{};
     UINT taskbarCreatedMsg = 0;
 };
 
@@ -143,6 +146,30 @@ LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 NIIF_WARNING);
             return 0;
 
+        case vunikey::hook::WM_APP_AI_SUGGESTIONS: {
+            const auto items = KeyboardHook::Instance().TakePendingAiSuggestions();
+            if (!items.empty()) {
+                RECT caretRc{};
+                if (vunikey::ai::SuggestionPopup::TryGetActiveCaretScreenRect(caretRc)) {
+                    g_app.aiPopup.ShowAt(caretRc, items);
+                    KeyboardHook::Instance().SetAiPopupVisible(g_app.aiPopup.IsVisible());
+                }
+            }
+            return 0;
+        }
+
+        case vunikey::hook::WM_APP_AI_HIDE:
+            g_app.aiPopup.Hide();
+            KeyboardHook::Instance().SetAiPopupVisible(false);
+            return 0;
+
+        case vunikey::hook::WM_APP_AI_PICK: {
+            const auto idx = static_cast<std::size_t>(wParam);
+            (void)g_app.aiPopup.PickByIndex(idx);
+            KeyboardHook::Instance().SetAiPopupVisible(g_app.aiPopup.IsVisible());
+            return 0;
+        }
+
         case WM_COMMAND: {
             const UINT id = LOWORD(wParam);
             g_app.settings = KeyboardHook::Instance().GetSettings();
@@ -211,6 +238,14 @@ LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                             ApplyAndPersistSettings(updated);
                         });
                     break;
+                case IDM_OPEN_AI_BRIDGE:
+                    ShowAiBridgeDialog(
+                        hwnd,
+                        g_app.settings,
+                        [](const AppSettings& updated) {
+                            ApplyAndPersistSettings(updated);
+                        });
+                    break;
                 case IDM_OPEN_SETTINGS:
                     OpenSettings(hwnd);
                     break;
@@ -235,6 +270,7 @@ LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
 
         case WM_DESTROY:
+            g_app.aiPopup.Hide();
             KeyboardHook::Instance().Stop();
             g_app.tray.Remove();
             PostQuitMessage(0);
@@ -289,6 +325,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
     // 3. Nạp cấu hình, bật System Tray & gắn Hook bàn phím
     g_app.settings = LoadSettings();
     g_app.tray.Create(hwnd, g_app.settings.vietnameseEnabled);
+    g_app.aiPopup.SetOnSelect([](const vunikey::SuggestionItem& item) {
+        KeyboardHook::Instance().CommitAiSuggestion(item.text);
+    });
 
     if (!KeyboardHook::Instance().Start(hwnd, g_app.settings)) {
         MessageBoxW(hwnd, L"Không thể khởi tạo hook bàn phím (WH_KEYBOARD_LL).", L"vUnikey", MB_ICONERROR);

@@ -235,6 +235,8 @@ void TrayIcon::ShowContextMenu(HWND hwnd, const vunikey::hook::AppSettings& s) {
     AppendMenuW(menu, MF_STRING, IDM_CONVERT_CLIPBOARD, T(L"Chuyển mã Clipboard (Ctrl+Shift+F6)", L"Convert Clipboard (Ctrl+Shift+F6)"));
     AppendMenuW(menu, MF_STRING, IDM_OPEN_MACRO_MGR,    T(L"Quản lý Gõ tắt (Macro)...", L"Macro Manager..."));
     AppendMenuW(menu, MF_STRING, IDM_OPEN_SMART_SWITCH, T(L"Smart Switch && Sao lưu...", L"Smart Switch && Backup..."));
+    AppendMenuW(menu, MF_STRING | (s.aiBridge.enabled ? MF_CHECKED : 0),
+                IDM_OPEN_AI_BRIDGE, T(L"NAHA AI Brains (IPC)...", L"NAHA AI Brains (IPC)..."));
     AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS,     T(L"Cấu hình vUnikey...", L"vUnikey Settings..."));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDM_TOGGLE_UI_LANG,    T(L"Switch UI to English", L"Chuyển giao diện Tiếng Việt"));

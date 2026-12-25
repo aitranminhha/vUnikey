@@ -228,6 +228,16 @@ vunikey::hook::AppSettings LoadSettingsFromPath(const std::wstring& file) {
     s.perAppMode = ParsePerApp(perAppRaw);
     const std::string excludedRaw = WideToUtf8(ReadStr(file, L"SmartSwitch", L"Excluded", L""));
     s.excludedApps = ParseExcluded(excludedRaw);
+
+    // GĐ 7: Cầu nối NAHA AI Brains (mặc định TẮT, Local-only BẬT, Privacy Guard BẬT)
+    s.aiBridge.enabled            = ReadInt(file, L"NAHA_AI", L"Enabled", 0) != 0;
+    s.aiBridge.localOnly          = ReadInt(file, L"NAHA_AI", L"LocalOnly", 1) != 0;
+    s.aiBridge.blockSensitiveApps = ReadInt(file, L"NAHA_AI", L"BlockSensitive", 1) != 0;
+    const std::wstring defaultPipeW = Utf8ToWide(vunikey::ai::kDefaultPipeName);
+    s.aiBridge.pipeName = WideToUtf8(ReadStr(file, L"NAHA_AI", L"PipeName", defaultPipeW.c_str()));
+    if (s.aiBridge.pipeName.empty()) {
+        s.aiBridge.pipeName = vunikey::ai::kDefaultPipeName;
+    }
     return s;
 }
 
@@ -258,6 +268,11 @@ bool SaveSettingsToPath(const vunikey::hook::AppSettings& s, const std::wstring&
     WritePrivateProfileStringW(L"Engine", L"MacroFilePath", Utf8ToWide(s.macroFilePath).c_str(), file.c_str());
     WritePrivateProfileStringW(L"SmartSwitch", L"PerApp", Utf8ToWide(SerializePerApp(s.perAppMode)).c_str(), file.c_str());
     WritePrivateProfileStringW(L"SmartSwitch", L"Excluded", Utf8ToWide(SerializeExcluded(s.excludedApps)).c_str(), file.c_str());
+
+    WriteInt(file, L"NAHA_AI", L"Enabled", s.aiBridge.enabled ? 1 : 0);
+    WriteInt(file, L"NAHA_AI", L"LocalOnly", s.aiBridge.localOnly ? 1 : 0);
+    WriteInt(file, L"NAHA_AI", L"BlockSensitive", s.aiBridge.blockSensitiveApps ? 1 : 0);
+    WritePrivateProfileStringW(L"NAHA_AI", L"PipeName", Utf8ToWide(s.aiBridge.pipeName).c_str(), file.c_str());
 
     if (updateAutoStartReg) {
         SetAutoStartEnabled(s.autoStart);

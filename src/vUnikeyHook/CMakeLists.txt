@@ -15,6 +15,7 @@ target_include_directories(vUnikeyHook
 target_link_libraries(vUnikeyHook
     PUBLIC
         vUnikeyCore
+        vUnikeyAI
     PRIVATE
         user32
         shell32

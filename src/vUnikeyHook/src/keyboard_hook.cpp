@@ -134,10 +134,15 @@ bool KeyboardHook::Start(HWND notifyHwnd, const AppSettings& initialSettings) {
     // Khởi động luồng nền UI Automation nhận diện ô mật khẩu trình duyệt/UWP (P5-03)
     StartPasswordMonitor();
 
+    // Khởi động cầu nối bất đồng bộ NAHA AI Brains nếu người dùng bật Opt-in (P7-01)
+    aiProvider_.Start(initialSettings.aiBridge);
+
     return true;
 }
 
 void KeyboardHook::Stop() noexcept {
+    aiProvider_.Stop();
+    aiPopupVisible_.store(false, std::memory_order_release);
     StopPasswordMonitor();
     if (winEventHook_) {
         UnhookWinEvent(winEventHook_);
@@ -154,16 +159,35 @@ void KeyboardHook::Stop() noexcept {
     g_sharedState.Close();
     std::lock_guard<std::mutex> lock(mutex_);
     notifyHwnd_ = nullptr;
+    pendingAiItems_.clear();
+    lastAiWord_.clear();
     engine_.Reset();
 }
 
 void KeyboardHook::UpdateSettings(const AppSettings& settings) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    settings_ = settings;
-    engine_.SetConfig(settings_.engine);
-    engine_.Reset();
-    warnedTcvn3Upper_ = false;
-    g_sharedState.WriteSettings(settings_.vietnameseEnabled, settings_.engine);
+    vunikey::ai::AiBridgeConfig aiCfg{};
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        settings_ = settings;
+        engine_.SetConfig(settings_.engine);
+        engine_.Reset();
+        warnedTcvn3Upper_ = false;
+        g_sharedState.WriteSettings(settings_.vietnameseEnabled, settings_.engine);
+        aiCfg = settings_.aiBridge;
+    }
+    aiProvider_.UpdateConfig(aiCfg);
+    if (!aiCfg.enabled) {
+        aiPopupVisible_.store(false, std::memory_order_release);
+        HWND notify = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pendingAiItems_.clear();
+            notify = notifyHwnd_;
+        }
+        if (notify) {
+            PostMessageW(notify, WM_APP_AI_HIDE, 0, 0);
+        }
+    }
 }
 
 AppSettings KeyboardHook::GetSettings() const {
@@ -211,8 +235,89 @@ bool KeyboardHook::LoadMacrosFromFile(const std::string& utf8Path) {
 }
 
 void KeyboardHook::ResetEngine() noexcept {
+    HWND notify = nullptr;
+    const bool hidePopup = aiPopupVisible_.exchange(false, std::memory_order_acq_rel);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        engine_.Reset();
+        lastAiWord_.clear();
+        notify = notifyHwnd_;
+    }
+    if (hidePopup) {
+        aiProvider_.CancelPending();
+        if (notify) {
+            PostMessageW(notify, WM_APP_AI_HIDE, 0, 0);
+        }
+    }
+}
+
+std::vector<SuggestionItem> KeyboardHook::TakePendingAiSuggestions() {
     std::lock_guard<std::mutex> lock(mutex_);
-    engine_.Reset();
+    std::vector<SuggestionItem> out = std::move(pendingAiItems_);
+    pendingAiItems_.clear();
+    return out;
+}
+
+void KeyboardHook::SetAiPopupVisible(bool visible) noexcept {
+    aiPopupVisible_.store(visible, std::memory_order_release);
+}
+
+void KeyboardHook::CommitAiSuggestion(const std::u16string& suggestionUtf16) {
+    if (suggestionUtf16.empty()) return;
+    uint32_t eraseCount = 0;
+    bool isBrowser = false;
+    bool browserFix = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const std::u16string cur = engine_.CurrentCompositionUtf16();
+        eraseCount = static_cast<uint32_t>(cur.empty() ? lastAiWord_.size() : cur.size());
+        engine_.Reset();
+        lastAiWord_.clear();
+        isBrowser = IsBrowserProcess(activeExeLower_);
+        browserFix = settings_.chromeAddressBarFix && isBrowser && likelyInBrowserOmnibox_;
+    }
+    aiPopupVisible_.store(false, std::memory_order_release);
+    sending_.store(true, std::memory_order_release);
+    SendReplacement(eraseCount, suggestionUtf16, {}, false, isBrowser, browserFix, false);
+    sending_.store(false, std::memory_order_release);
+}
+
+void KeyboardHook::DispatchAiSuggestionAsync(const std::u16string& currentWord) {
+    if (currentWord.size() < 2) {
+        return;
+    }
+    bool shouldQuery = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (settings_.aiBridge.enabled &&
+            !(settings_.aiBridge.blockSensitiveApps && isSensitiveWindowForAi_)) {
+            shouldQuery = true;
+            lastAiWord_ = currentWord;
+        }
+    }
+    if (!shouldQuery) {
+        return;
+    }
+
+    SuggestionContext ctx{};
+    ctx.currentWord = currentWord;
+    ctx.isSensitiveField = IsFocusedControlPassword();
+    if (ctx.isSensitiveField) {
+        return;
+    }
+
+    aiProvider_.RequestSuggestions(ctx, [this](std::vector<SuggestionItem> items) {
+        if (items.empty()) return;
+        HWND notify = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pendingAiItems_ = std::move(items);
+            notify = notifyHwnd_;
+        }
+        if (notify) {
+            PostMessageW(notify, WM_APP_AI_SUGGESTIONS, 0, 0);
+        }
+    });
 }
 
 void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
@@ -222,7 +327,9 @@ void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
         GetWindowThreadProcessId(fg, &pid);
     }
     const std::string exe = GetActiveProcessNameLower();
+    const std::string title = GetActiveWindowTitleUtf8();
     const bool fullscreenNow = IsFullscreenAppActive(exe);
+    const bool sensitiveNow = vunikey::ai::IsSensitiveWindowOrProcess(exe, title);
     bool switched = false;
     bool newMode = false;
     HWND notify = nullptr;
@@ -233,6 +340,8 @@ void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
         lastRootHwnd_ = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
         likelyInBrowserOmnibox_ = false;
         isFullscreenGame_ = fullscreenNow;
+        isSensitiveWindowForAi_ = sensitiveNow;
+        lastAiWord_.clear();
         if (!exe.empty() && exe != activeExeLower_) {
             activeExeLower_ = exe;
             if (applySmartSwitch && settings_.smartSwitchPerApp) {
@@ -245,6 +354,17 @@ void KeyboardHook::UpdateActiveProcess(bool applySmartSwitch) {
                     notify = notifyHwnd_;
                 }
             }
+        }
+    }
+    if (aiPopupVisible_.exchange(false, std::memory_order_acq_rel)) {
+        aiProvider_.CancelPending();
+        HWND hNotify = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            hNotify = notifyHwnd_;
+        }
+        if (hNotify) {
+            PostMessageW(hNotify, WM_APP_AI_HIDE, 0, 0);
         }
     }
     NotifyFocusChangedForPasswordCheck();
@@ -510,6 +630,21 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
         }
     }
 
+    // 3b. Phím tắt Alt + 1..3 chọn nhanh gợi ý khi popup NAHA AI Brains đang hiển thị (P7-02)
+    if (altDown_ && !ctrlDown_ && !winDown_ && (vk == '1' || vk == '2' || vk == '3') &&
+        aiPopupVisible_.load(std::memory_order_acquire)) {
+        HWND notify = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            notify = notifyHwnd_;
+        }
+        if (notify) {
+            SendDummyKeyToClearAltMenu();
+            PostMessageW(notify, WM_APP_AI_PICK, static_cast<WPARAM>(vk - '1'), 0);
+            return 1;
+        }
+    }
+
     // 4. Các phím điều hướng / xóa từ -> reset buffer
     switch (vk) {
         case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN:
@@ -614,9 +749,15 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
 
     EngineAction act{};
     HWND warnHwnd = nullptr;
+    std::u16string curWordForAi;
+    bool aiEnabled = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         act = engine_.ProcessKey(ev);
+        aiEnabled = settings_.aiBridge.enabled;
+        if (aiEnabled) {
+            curWordForAi = engine_.CurrentCompositionUtf16();
+        }
         if (act.tcvn3RequiresUpperFont && !warnedTcvn3Upper_) {
             warnedTcvn3Upper_ = true;
             warnHwnd = notifyHwnd_;
@@ -625,6 +766,24 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
 
     if (warnHwnd) {
         PostMessageW(warnHwnd, WM_APP_TCVN3_UPPER_WARN, 0, 0);
+    }
+
+    if (aiEnabled) {
+        if (act.kind == ActionKind::Commit || act.kind == ActionKind::Reset) {
+            if (aiPopupVisible_.exchange(false, std::memory_order_acq_rel)) {
+                aiProvider_.CancelPending();
+                HWND hNotify = nullptr;
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    hNotify = notifyHwnd_;
+                }
+                if (hNotify) {
+                    PostMessageW(hNotify, WM_APP_AI_HIDE, 0, 0);
+                }
+            }
+        } else if (curWordForAi.size() >= 2) {
+            DispatchAiSuggestionAsync(curWordForAi);
+        }
     }
 
     if (act.kind == ActionKind::PassThrough) {

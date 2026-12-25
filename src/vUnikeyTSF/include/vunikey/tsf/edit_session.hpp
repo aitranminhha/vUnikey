@@ -51,4 +51,16 @@ public:
     HRESULT STDMETHODCALLTYPE DoEditSession(TfEditCookie ec) override;
 };
 
+// Queries exact screen rectangle of the active composition/caret via ITfContextView::GetTextExt (P7-02).
+class QueryCaretRectSession final : public EditSessionBase {
+public:
+    QueryCaretRectSession(TextService* service, ITfContext* context, RECT* outRect, bool* outOk);
+
+    HRESULT STDMETHODCALLTYPE DoEditSession(TfEditCookie ec) override;
+
+private:
+    RECT* outRect_ = nullptr;
+    bool* outOk_ = nullptr;
+};
+
 } // namespace vunikey::tsf

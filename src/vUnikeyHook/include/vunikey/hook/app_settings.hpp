@@ -1,5 +1,6 @@
 #pragma once
 
+#include "vunikey/ai/ai_protocol.hpp"
 #include "vunikey/types.hpp"
 
 #include <string>
@@ -30,6 +31,7 @@ struct AppSettings {
     bool autoBypassFullscreenGames = true;  // Tự nhả phím cho game Direct3D toàn màn hình (P5-06)
     bool legacyGraphicsCompat = false;      // Chế độ tương thích Photoshop/AutoCAD font .VnTime/VNI (P4-06)
     EngineConfig engine{};                  // Cấu hình lõi vUnikeyCore
+    vunikey::ai::AiBridgeConfig aiBridge{}; // Cấu hình cầu nối NAHA AI Brains (mặc định TẮT - P7)
     std::string macroFilePath{};            // Đường dẫn macros.txt (UTF-8)
     std::unordered_map<std::string, bool> perAppMode{};   // key = lowercase exe name (vd: "code.exe")
     std::unordered_set<std::string> excludedApps{};       // Tiến trình loại trừ hoàn toàn khỏi xử lý bộ gõ

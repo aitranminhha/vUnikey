@@ -149,6 +149,20 @@ std::string GetActiveProcessNameLower() {
     return result;
 }
 
+std::string GetActiveWindowTitleUtf8() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) {
+        return {};
+    }
+    wchar_t title[512]{};
+    const int len = GetWindowTextW(fg, title, static_cast<int>(std::size(title)));
+    if (len <= 0) {
+        return {};
+    }
+    std::u16string u16(reinterpret_cast<const char16_t*>(title), static_cast<std::size_t>(len));
+    return Utf16ToUtf8(u16);
+}
+
 bool IsBrowserProcess(std::string_view exeNameLower) noexcept {
     for (std::string_view name : kBrowserNames) {
         if (exeNameLower == name) {
