@@ -20,7 +20,7 @@ public:
     // ITfLangBarItem
     HRESULT STDMETHODCALLTYPE GetInfo(TF_LANGBARITEMINFO* pInfo) override;
     HRESULT STDMETHODCALLTYPE GetStatus(DWORD* pdwStatus) override;
-    HRESULT STDMETHODCALLTYPE Show(WINBOOL fShow) override;
+    HRESULT STDMETHODCALLTYPE Show(BOOL fShow) override;
     HRESULT STDMETHODCALLTYPE GetTooltipString(BSTR* pbstrToolTip) override;
 
     // ITfLangBarItemButton

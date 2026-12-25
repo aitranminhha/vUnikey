@@ -323,7 +323,7 @@ HRESULT STDMETHODCALLTYPE TextService::OnPushContext(ITfContext* /*pic*/) { retu
 HRESULT STDMETHODCALLTYPE TextService::OnPopContext(ITfContext* /*pic*/) { return S_OK; }
 
 // ITfKeyEventSink
-HRESULT STDMETHODCALLTYPE TextService::OnSetFocus(WINBOOL fForeground) {
+HRESULT STDMETHODCALLTYPE TextService::OnSetFocus(BOOL fForeground) {
     if (!fForeground) {
         engine_.Reset();
     } else {
@@ -371,7 +371,7 @@ bool TextService::IsKeyEaten(WPARAM vk, LPARAM lParam, bool& outIsToggle) const 
     return composing_ || IsAsciiLetter(ch);
 }
 
-HRESULT STDMETHODCALLTYPE TextService::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lParam, WINBOOL* pfEaten) {
+HRESULT STDMETHODCALLTYPE TextService::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
     if (!pic) return S_OK;
@@ -389,13 +389,13 @@ HRESULT STDMETHODCALLTYPE TextService::OnTestKeyDown(ITfContext* pic, WPARAM wPa
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE TextService::OnTestKeyUp(ITfContext* /*pic*/, WPARAM /*wParam*/, LPARAM /*lParam*/, WINBOOL* pfEaten) {
+HRESULT STDMETHODCALLTYPE TextService::OnTestKeyUp(ITfContext* /*pic*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lParam, WINBOOL* pfEaten) {
+HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
     if (!pic || secureMode_) return S_OK;
@@ -498,13 +498,13 @@ HRESULT STDMETHODCALLTYPE TextService::OnKeyDown(ITfContext* pic, WPARAM wParam,
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE TextService::OnKeyUp(ITfContext* /*pic*/, WPARAM /*wParam*/, LPARAM /*lParam*/, WINBOOL* pfEaten) {
+HRESULT STDMETHODCALLTYPE TextService::OnKeyUp(ITfContext* /*pic*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE TextService::OnPreservedKey(ITfContext* pic, REFGUID rguid, WINBOOL* pfEaten) {
+HRESULT STDMETHODCALLTYPE TextService::OnPreservedKey(ITfContext* pic, REFGUID rguid, BOOL* pfEaten) {
     if (!pfEaten) return E_INVALIDARG;
     *pfEaten = FALSE;
     if (IsEqualGUID(rguid, GUID_VUnikeyPreservedToggle)) {

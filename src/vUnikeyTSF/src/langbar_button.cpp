@@ -143,7 +143,7 @@ HRESULT STDMETHODCALLTYPE LangBarItemButton::GetStatus(DWORD* pdwStatus) {
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE LangBarItemButton::Show(WINBOOL /*fShow*/) {
+HRESULT STDMETHODCALLTYPE LangBarItemButton::Show(BOOL /*fShow*/) {
     return E_NOTIMPL;
 }
 

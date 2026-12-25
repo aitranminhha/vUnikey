@@ -27,9 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure (x64 Release)
-        run: cmake --preset windows-x64-release
+        run: cmake -S . -B build/x64-release -A x64
       - name: Build
-        run: cmake --build --preset windows-x64-release --config Release
+        run: cmake --build build/x64-release --config Release --parallel
       - name: Run Core Unit Tests
         run: ctest --test-dir build/x64-release -C Release --output-on-failure
       - name: Stage x64 Artifacts
@@ -51,9 +51,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure (Win32 Release)
-        run: cmake --preset windows-x86-release
+        run: cmake -S . -B build/x86-release -A Win32
       - name: Build
-        run: cmake --build --preset windows-x86-release --config Release
+        run: cmake --build build/x86-release --config Release --parallel
       - name: Stage x86 Artifacts
         shell: pwsh
         run: |
