@@ -226,6 +226,8 @@ void TrayIcon::ShowContextMenu(HWND hwnd, const vunikey::hook::AppSettings& s) {
     AppendMenuW(menu, MF_STRING | (s.engine.macroEnabled                         ? MF_CHECKED : 0), IDM_TOGGLE_MACRO,      L"Cho phép gõ tắt (Macro)");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDM_CONVERT_CLIPBOARD, L"Chuyển mã Clipboard (Ctrl+Shift+F6)");
+    AppendMenuW(menu, MF_STRING, IDM_OPEN_MACRO_MGR,    L"Quản lý Gõ tắt (Macro)...");
+    AppendMenuW(menu, MF_STRING, IDM_OPEN_SMART_SWITCH, L"Smart Switch && Sao lưu...");
     AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS,     L"Cấu hình vUnikey...");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDM_EXIT,              L"Thoát vUnikey");

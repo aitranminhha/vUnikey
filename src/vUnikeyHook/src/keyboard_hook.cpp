@@ -538,6 +538,7 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
     bool is8Bit = false;
     bool chromeFix = false;
     bool inOmnibox = false;
+    bool isExcluded = false;
     std::string exeCopy;
     DWORD activePidCopy = 0;
     {
@@ -550,11 +551,12 @@ LRESULT KeyboardHook::OnKeyboardEvent(int nCode, WPARAM wParam, LPARAM lParam) {
         inOmnibox = likelyInBrowserOmnibox_;
         exeCopy = activeExeLower_;
         activePidCopy = activePid_;
+        isExcluded = (!activeExeLower_.empty() && settings_.excludedApps.count(activeExeLower_) > 0);
     }
 
     // Chống xử lý kép (P3-07): nếu vUnikeyTSF đang trực tiếp giữ focus ở tiến trình này,
     // Hook tự động nhường phím hoàn toàn cho TSF để tránh lặp/xung đột ký tự!
-    if (activePidCopy != 0 && g_sharedState.IsTsfActiveForPid(activePidCopy)) {
+    if (isExcluded || (activePidCopy != 0 && g_sharedState.IsTsfActiveForPid(activePidCopy))) {
         ResetEngine();
         return CallNextHookEx(kbHook_, nCode, wParam, lParam);
     }

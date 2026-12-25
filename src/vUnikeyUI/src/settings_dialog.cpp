@@ -1,6 +1,8 @@
 #include "settings_dialog.hpp"
 #include "app_config.hpp"
 #include "clipboard_converter.hpp"
+#include "macro_dialog.hpp"
+#include "smart_switch_dialog.hpp"
 #include "version.hpp"
 
 #include <commctrl.h>
@@ -312,6 +314,45 @@ bool IsChecked(HWND h) {
     return SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
 }
 
+void SyncControlsFromSettings(SettingsDialogState* st) {
+    SendMessageW(st->cbEnc, CB_SETCURSEL, static_cast<WPARAM>(st->settings.engine.encoding), 0);
+    SendMessageW(st->cbMethod, CB_SETCURSEL, static_cast<WPARAM>(st->settings.engine.inputMethod), 0);
+    SendMessageW(st->cbHotkey, CB_SETCURSEL, static_cast<WPARAM>(st->settings.switchHotkey), 0);
+    SetChecked(st->chkFreeTone, st->settings.engine.freeTonePlacement);
+    SetChecked(st->chkNewTone, st->settings.engine.toneStyle == vunikey::ToneStyle::New);
+    SetChecked(st->chkSpellCheck, st->settings.engine.spellCheck);
+    SetChecked(st->chkAutoRestore, st->settings.engine.autoRestore);
+    SetChecked(st->chkMacro, st->settings.engine.macroEnabled);
+    SetChecked(st->chkExtW, st->settings.engine.extendedTelexW);
+    SetChecked(st->chkSmartSwitch, st->settings.smartSwitchPerApp);
+    SetChecked(st->chkShiftRaw, st->settings.restoreRawOnShift);
+    SetChecked(st->chkBrowserFix, st->settings.chromeAddressBarFix);
+    SetChecked(st->chkPwdProt, st->settings.protectPasswordFields);
+    SetChecked(st->chkAutoStart, st->settings.autoStart);
+}
+
+void ReadControlsIntoSettings(SettingsDialogState* st) {
+    st->settings.engine.encoding = ComboIdxToEncoding(static_cast<int>(SendMessageW(st->cbEnc, CB_GETCURSEL, 0, 0)));
+    const int im = static_cast<int>(SendMessageW(st->cbMethod, CB_GETCURSEL, 0, 0));
+    st->settings.engine.inputMethod = (im == 1) ? vunikey::InputMethod::VNI
+                                    : (im == 2) ? vunikey::InputMethod::VIQR
+                                                : vunikey::InputMethod::Telex;
+    st->settings.switchHotkey = (SendMessageW(st->cbHotkey, CB_GETCURSEL, 0, 0) == 1)
+                                ? vunikey::hook::SwitchHotkey::AltZ
+                                : vunikey::hook::SwitchHotkey::CtrlShift;
+    st->settings.engine.freeTonePlacement = IsChecked(st->chkFreeTone);
+    st->settings.engine.toneStyle = IsChecked(st->chkNewTone) ? vunikey::ToneStyle::New : vunikey::ToneStyle::Old;
+    st->settings.engine.spellCheck = IsChecked(st->chkSpellCheck);
+    st->settings.engine.autoRestore = IsChecked(st->chkAutoRestore);
+    st->settings.engine.macroEnabled = IsChecked(st->chkMacro);
+    st->settings.engine.extendedTelexW = IsChecked(st->chkExtW);
+    st->settings.smartSwitchPerApp = IsChecked(st->chkSmartSwitch);
+    st->settings.restoreRawOnShift = IsChecked(st->chkShiftRaw);
+    st->settings.chromeAddressBarFix = IsChecked(st->chkBrowserFix);
+    st->settings.protectPasswordFields = IsChecked(st->chkPwdProt);
+    st->settings.autoStart = IsChecked(st->chkAutoStart);
+}
+
 void ApplyDefaultsToControls(SettingsDialogState* st) {
     SendMessageW(st->cbEnc, CB_SETCURSEL, 0, 0);    // Unicode dựng sẵn (NFC)
     SendMessageW(st->cbMethod, CB_SETCURSEL, 0, 0); // Telex
@@ -405,12 +446,12 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             st->chkAutoStart   = addCheck(L"Khởi động cùng Windows (khay hệ thống)", 28, 286, 400, IDC_CHK_AUTOSTART, st->settings.autoStart);
 
             // Công cụ nhanh
-            HWND bMacOpen = CreateWindowExW(0, L"BUTTON", L"Mở macros.txt", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-                                            S(16), S(320), S(116), S(28), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_OPEN_MACRO)), cs->hInstance, nullptr);
-            HWND bMacRel  = CreateWindowExW(0, L"BUTTON", L"Nạp lại Macro", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-                                            S(138), S(320), S(106), S(28), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_RELOAD_MAC)), cs->hInstance, nullptr);
+            HWND bMacOpen = CreateWindowExW(0, L"BUTTON", L"Quản lý Gõ tắt...", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                                            S(16), S(320), S(134), S(28), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_OPEN_MACRO)), cs->hInstance, nullptr);
+            HWND bMacRel  = CreateWindowExW(0, L"BUTTON", L"Smart Switch...", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                                            S(156), S(320), S(126), S(28), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_RELOAD_MAC)), cs->hInstance, nullptr);
             HWND bConv    = CreateWindowExW(0, L"BUTTON", L"Chuyển mã Clipboard...", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-                                            S(250), S(320), S(192), S(28), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_OPEN_CONV)), cs->hInstance, nullptr);
+                                            S(288), S(320), S(154), S(28), hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_OPEN_CONV)), cs->hInstance, nullptr);
             SetControlFont(bMacOpen, st->font);
             SetControlFont(bMacRel, st->font);
             SetControlFont(bConv, st->font);
@@ -470,13 +511,25 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             if (id == IDC_FOOTER_BRAND && HIWORD(wParam) == STN_CLICKED) {
                 ShellExecuteW(hwnd, L"open", kWebsiteUrl, nullptr, nullptr, SW_SHOWNORMAL);
             } else if (id == IDC_BTN_OPEN_MACRO) {
-                EnsureDefaultMacroFileExists(st->settings.macroFilePath);
-                ShellExecuteW(hwnd, L"open", Utf8ToWide(st->settings.macroFilePath).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                ShowMacroManagerDialog(hwnd, st->settings.macroFilePath, st->onReloadMacro);
             } else if (id == IDC_BTN_RELOAD_MAC) {
-                const bool ok = st->onReloadMacro ? st->onReloadMacro(st->settings.macroFilePath) : false;
-                MessageBoxW(hwnd,
-                            ok ? L"Đã nạp lại bảng gõ tắt (macros.txt)!" : L"Không thể đọc file macros.txt.",
-                            L"vUnikey — Macro", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+                ReadControlsIntoSettings(st);
+                auto onSavedCopy = st->onSaved;
+                ShowSmartSwitchDialog(
+                    hwnd,
+                    st->settings,
+                    [hwnd, onSavedCopy](const vunikey::hook::AppSettings& updated) {
+                        if (IsWindow(hwnd)) {
+                            auto* cur = reinterpret_cast<SettingsDialogState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+                            if (cur) {
+                                cur->settings = updated;
+                                SyncControlsFromSettings(cur);
+                            }
+                        }
+                        if (onSavedCopy) {
+                            onSavedCopy(updated);
+                        }
+                    });
             } else if (id == IDC_BTN_OPEN_CONV) {
                 ShowClipboardConverterDialog(hwnd);
             } else if (id == IDC_BTN_DEFAULT) {
@@ -485,26 +538,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                             L"Đã đặt lại các tùy chọn về cấu hình mặc định (Unicode NFC, Telex, Ctrl+Shift).\nBấm \"Lưu & Đóng\" để áp dụng.",
                             L"vUnikey — Mặc định", MB_ICONINFORMATION);
             } else if (id == IDC_BTN_SAVE) {
-                st->settings.engine.encoding = ComboIdxToEncoding(static_cast<int>(SendMessageW(st->cbEnc, CB_GETCURSEL, 0, 0)));
-                const int im = static_cast<int>(SendMessageW(st->cbMethod, CB_GETCURSEL, 0, 0));
-                st->settings.engine.inputMethod = (im == 1) ? vunikey::InputMethod::VNI
-                                                : (im == 2) ? vunikey::InputMethod::VIQR
-                                                            : vunikey::InputMethod::Telex;
-                st->settings.switchHotkey = (SendMessageW(st->cbHotkey, CB_GETCURSEL, 0, 0) == 1)
-                                            ? vunikey::hook::SwitchHotkey::AltZ
-                                            : vunikey::hook::SwitchHotkey::CtrlShift;
-                st->settings.engine.freeTonePlacement = IsChecked(st->chkFreeTone);
-                st->settings.engine.toneStyle = IsChecked(st->chkNewTone) ? vunikey::ToneStyle::New : vunikey::ToneStyle::Old;
-                st->settings.engine.spellCheck = IsChecked(st->chkSpellCheck);
-                st->settings.engine.autoRestore = IsChecked(st->chkAutoRestore);
-                st->settings.engine.macroEnabled = IsChecked(st->chkMacro);
-                st->settings.engine.extendedTelexW = IsChecked(st->chkExtW);
-                st->settings.smartSwitchPerApp = IsChecked(st->chkSmartSwitch);
-                st->settings.restoreRawOnShift = IsChecked(st->chkShiftRaw);
-                st->settings.chromeAddressBarFix = IsChecked(st->chkBrowserFix);
-                st->settings.protectPasswordFields = IsChecked(st->chkPwdProt);
-                st->settings.autoStart = IsChecked(st->chkAutoStart);
-
+                ReadControlsIntoSettings(st);
                 if (st->onSaved) {
                     st->onSaved(st->settings);
                 }

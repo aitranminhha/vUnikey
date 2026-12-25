@@ -83,6 +83,31 @@ std::unordered_map<std::string, bool> ParsePerApp(const std::string& raw) {
     return out;
 }
 
+std::string SerializeExcluded(const std::unordered_set<std::string>& set) {
+    std::string out;
+    for (const auto& exe : set) {
+        if (exe.empty()) continue;
+        if (!out.empty()) out.push_back(';');
+        out += exe;
+    }
+    return out;
+}
+
+std::unordered_set<std::string> ParseExcluded(const std::string& raw) {
+    std::unordered_set<std::string> out;
+    std::size_t pos = 0;
+    while (pos < raw.size()) {
+        const std::size_t semi = raw.find(';', pos);
+        std::string item = raw.substr(pos, semi == std::string::npos ? std::string::npos : semi - pos);
+        if (!item.empty()) {
+            out.insert(std::move(item));
+        }
+        if (semi == std::string::npos) break;
+        pos = semi + 1;
+    }
+    return out;
+}
+
 } // namespace
 
 std::wstring Utf8ToWide(const std::string& utf8) {
@@ -157,9 +182,8 @@ void EnsureDefaultMacroFileExists(const std::string& utf8Path) {
     }
 }
 
-vunikey::hook::AppSettings LoadSettings() {
+vunikey::hook::AppSettings LoadSettingsFromPath(const std::wstring& file) {
     vunikey::hook::AppSettings s{};
-    const std::wstring file = GetConfigFilePath();
 
     s.vietnameseEnabled     = ReadInt(file, L"General", L"VietnameseEnabled", 1) != 0;
     s.switchHotkey          = (ReadInt(file, L"General", L"SwitchHotkey", 0) == 1)
@@ -197,12 +221,16 @@ vunikey::hook::AppSettings LoadSettings() {
 
     const std::string perAppRaw = WideToUtf8(ReadStr(file, L"SmartSwitch", L"PerApp", L""));
     s.perAppMode = ParsePerApp(perAppRaw);
+    const std::string excludedRaw = WideToUtf8(ReadStr(file, L"SmartSwitch", L"Excluded", L""));
+    s.excludedApps = ParseExcluded(excludedRaw);
     return s;
 }
 
-bool SaveSettings(const vunikey::hook::AppSettings& s) {
-    const std::wstring file = GetConfigFilePath();
+vunikey::hook::AppSettings LoadSettings() {
+    return LoadSettingsFromPath(GetConfigFilePath());
+}
 
+bool SaveSettingsToPath(const vunikey::hook::AppSettings& s, const std::wstring& file, bool updateAutoStartReg) {
     WriteInt(file, L"General", L"VietnameseEnabled", s.vietnameseEnabled ? 1 : 0);
     WriteInt(file, L"General", L"SwitchHotkey", static_cast<int>(s.switchHotkey));
     WriteInt(file, L"General", L"SmartSwitchPerApp", s.smartSwitchPerApp ? 1 : 0);
@@ -221,9 +249,16 @@ bool SaveSettings(const vunikey::hook::AppSettings& s) {
 
     WritePrivateProfileStringW(L"Engine", L"MacroFilePath", Utf8ToWide(s.macroFilePath).c_str(), file.c_str());
     WritePrivateProfileStringW(L"SmartSwitch", L"PerApp", Utf8ToWide(SerializePerApp(s.perAppMode)).c_str(), file.c_str());
+    WritePrivateProfileStringW(L"SmartSwitch", L"Excluded", Utf8ToWide(SerializeExcluded(s.excludedApps)).c_str(), file.c_str());
 
-    SetAutoStartEnabled(s.autoStart);
+    if (updateAutoStartReg) {
+        SetAutoStartEnabled(s.autoStart);
+    }
     return true;
+}
+
+bool SaveSettings(const vunikey::hook::AppSettings& s) {
+    return SaveSettingsToPath(s, GetConfigFilePath(), true);
 }
 
 bool GetAutoStartEnabled() {

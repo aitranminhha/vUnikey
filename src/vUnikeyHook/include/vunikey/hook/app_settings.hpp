@@ -4,6 +4,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace vunikey::hook {
 
@@ -22,7 +23,8 @@ struct AppSettings {
     bool protectPasswordFields = true;      // Tự tắt bỏ dấu ở ô mật khẩu (ES_PASSWORD)
     EngineConfig engine{};                  // Cấu hình lõi vUnikeyCore
     std::string macroFilePath{};            // Đường dẫn macros.txt (UTF-8)
-    std::unordered_map<std::string, bool> perAppMode{}; // key = lowercase exe name (vd: "code.exe")
+    std::unordered_map<std::string, bool> perAppMode{};   // key = lowercase exe name (vd: "code.exe")
+    std::unordered_set<std::string> excludedApps{};       // Tiến trình loại trừ hoàn toàn khỏi xử lý bộ gõ
 };
 
 } // namespace vunikey::hook

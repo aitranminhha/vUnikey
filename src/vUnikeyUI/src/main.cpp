@@ -1,6 +1,8 @@
 #include "app_config.hpp"
 #include "clipboard_converter.hpp"
+#include "macro_dialog.hpp"
 #include "settings_dialog.hpp"
+#include "smart_switch_dialog.hpp"
 #include "tray_icon.hpp"
 #include "vunikey/hook/keyboard_hook.hpp"
 
@@ -192,6 +194,22 @@ LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 case IDM_CONVERT_CLIPBOARD:
                     ShowClipboardConverterDialog(hwnd);
                     break;
+                case IDM_OPEN_MACRO_MGR:
+                    ShowMacroManagerDialog(
+                        hwnd,
+                        g_app.settings.macroFilePath,
+                        [](const std::string& path) {
+                            return KeyboardHook::Instance().LoadMacrosFromFile(path);
+                        });
+                    break;
+                case IDM_OPEN_SMART_SWITCH:
+                    ShowSmartSwitchDialog(
+                        hwnd,
+                        g_app.settings,
+                        [](const AppSettings& updated) {
+                            ApplyAndPersistSettings(updated);
+                        });
+                    break;
                 case IDM_OPEN_SETTINGS:
                     OpenSettings(hwnd);
                     break;
@@ -227,7 +245,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
     }
 
     EnablePerMonitorDpiV2();
-    INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES };
+    INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES | ICC_LISTVIEW_CLASSES };
     InitCommonControlsEx(&icc);
 
     // 2. Tạo cửa sổ ẩn top-level để nhận được broadcast TaskbarCreated khi explorer.exe restart
