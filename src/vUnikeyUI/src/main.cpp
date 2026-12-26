@@ -55,6 +55,7 @@ struct AppState {
     AppSettings settings{};
     TrayIcon tray{};
     vunikey::ai::SuggestionPopup aiPopup{};
+    HANDLE singleInstanceMutex = nullptr;
     UINT taskbarCreatedMsg = 0;
 };
 
@@ -259,6 +260,26 @@ LRESULT CALLBACK HiddenWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 case IDM_CHECK_UPDATE:
                     CheckForUpdatesAsync(hwnd, g_app.settings.uiLanguage);
                     break;
+                case IDM_RESTART_AS_ADMIN: {
+                    SaveSettings(g_app.settings);
+                    wchar_t exePath[MAX_PATH * 2]{};
+                    const DWORD len = GetModuleFileNameW(nullptr, exePath, static_cast<DWORD>(std::size(exePath)));
+                    if (len > 0) {
+                        // Giải phóng mutex trước để tiến trình mới (chạy quyền Admin) khởi động sạch
+                        if (g_app.singleInstanceMutex) {
+                            CloseHandle(g_app.singleInstanceMutex);
+                            g_app.singleInstanceMutex = nullptr;
+                        }
+                        const HINSTANCE res = ShellExecuteW(hwnd, L"runas", exePath, nullptr, nullptr, SW_SHOWNORMAL);
+                        if (reinterpret_cast<INT_PTR>(res) > 32) {
+                            DestroyWindow(hwnd);
+                        } else {
+                            // Người dùng bấm Hủy ở hộp thoại UAC -> giữ lại tiến trình hiện tại
+                            g_app.singleInstanceMutex = CreateMutexW(nullptr, TRUE, L"Local\\vUnikey_SingleInstance_Mutex_v1");
+                        }
+                    }
+                    break;
+                }
                 case IDM_EXIT:
                     SaveSettings(g_app.settings);
                     DestroyWindow(hwnd);
@@ -290,6 +311,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
         if (mutex) CloseHandle(mutex);
         return 0;
     }
+    g_app.singleInstanceMutex = mutex;
 
     EnablePerMonitorDpiV2();
     INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES | ICC_LISTVIEW_CLASSES };
@@ -308,7 +330,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
         GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
     wc.lpszClassName = L"vUnikeyHiddenTrayWnd";
     if (!RegisterClassExW(&wc)) {
-        CloseHandle(mutex);
+        if (g_app.singleInstanceMutex) {
+            CloseHandle(g_app.singleInstanceMutex);
+            g_app.singleInstanceMutex = nullptr;
+        }
         return 1;
     }
 
@@ -318,7 +343,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
         0, 0, 0, 0,
         nullptr, nullptr, hInstance, nullptr);
     if (!hwnd) {
-        CloseHandle(mutex);
+        if (g_app.singleInstanceMutex) {
+            CloseHandle(g_app.singleInstanceMutex);
+            g_app.singleInstanceMutex = nullptr;
+        }
         return 1;
     }
 
@@ -332,7 +360,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
     if (!KeyboardHook::Instance().Start(hwnd, g_app.settings)) {
         MessageBoxW(hwnd, L"Không thể khởi tạo hook bàn phím (WH_KEYBOARD_LL).", L"vUnikey", MB_ICONERROR);
         DestroyWindow(hwnd);
-        CloseHandle(mutex);
+        if (g_app.singleInstanceMutex) {
+            CloseHandle(g_app.singleInstanceMutex);
+            g_app.singleInstanceMutex = nullptr;
+        }
         return 2;
     }
 
@@ -358,6 +389,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*l
         DispatchMessageW(&msg);
     }
 
-    CloseHandle(mutex);
+    if (g_app.singleInstanceMutex) {
+        CloseHandle(g_app.singleInstanceMutex);
+        g_app.singleInstanceMutex = nullptr;
+    }
     return static_cast<int>(msg.wParam);
 }

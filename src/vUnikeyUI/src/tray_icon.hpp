@@ -31,6 +31,7 @@ enum TrayMenuId : UINT {
     IDM_OPEN_AI_BRIDGE    = 1043,
     IDM_TOGGLE_UI_LANG    = 1045,
     IDM_CHECK_UPDATE      = 1046,
+    IDM_RESTART_AS_ADMIN  = 1047,
     IDM_OPEN_SETTINGS     = 1050,
     IDM_EXIT              = 1099,
 };

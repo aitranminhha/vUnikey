@@ -11,7 +11,12 @@ add_executable(vUnikey WIN32
     vUnikey.rc
 )
 
+option(VUNIKEY_ENABLE_UIACCESS "Embed uiAccess=true manifest for signed installed build" OFF)
+
 target_compile_definitions(vUnikey PRIVATE UNICODE _UNICODE)
+if(VUNIKEY_ENABLE_UIACCESS)
+    target_compile_definitions(vUnikey PRIVATE VUNIKEY_UIACCESS_MANIFEST=1)
+endif()
 
 target_link_libraries(vUnikey
     PRIVATE

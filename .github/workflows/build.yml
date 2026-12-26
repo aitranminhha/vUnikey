@@ -8,13 +8,16 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   linux-core-ci:
     name: Linux Core (Pure C++20 Check)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure vUnikeyCore + Tests
+      - name: Configure vUnikeyCore + AI Protocol + Tests
         run: cmake --preset linux-core-ci
       - name: Build
         run: cmake --build --preset linux-core-ci
@@ -22,23 +25,34 @@ jobs:
         run: ctest --preset linux-core-ci --output-on-failure
 
   windows-x64:
-    name: Windows x64 (Portable EXE + vUnikeyTSF64.dll)
+    name: Windows x64 (Portable + Installed UIAccess + vUnikeyTSF64.dll)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure (x64 Release)
-        run: cmake -S . -B build/x64-release -A x64
-      - name: Build
+      - name: Configure Portable x64 Release (uiAccess=false)
+        run: cmake -S . -B build/x64-release -A x64 -DVUNIKEY_ENABLE_UIACCESS=OFF
+      - name: Build Portable x64 + TSF64
         run: cmake --build build/x64-release --config Release --parallel
-      - name: Run Core Unit Tests
+      - name: Run Core + AI Protocol Unit Tests
         run: ctest --test-dir build/x64-release -C Release --output-on-failure
+      - name: Build UIAccess x64 (when SignPath signing is enabled)
+        if: ${{ vars.ENABLE_SIGNPATH == 'true' }}
+        run: |
+          cmake -S . -B build/x64-uiaccess -A x64 -DVUNIKEY_ENABLE_UIACCESS=ON
+          cmake --build build/x64-uiaccess --config Release --target vUnikey --parallel
       - name: Stage x64 Artifacts
         shell: pwsh
         run: |
+          $ver = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { "dev" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item build/x64-release/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-x64.exe
+          Copy-Item build/x64-release/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-Portable-x64.exe
+          if (Test-Path build/x64-uiaccess/src/vUnikeyUI/Release/vUnikey.exe) {
+            Copy-Item build/x64-uiaccess/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-x64.exe
+          } else {
+            Copy-Item build/x64-release/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-x64.exe
+          }
           Copy-Item build/x64-release/src/vUnikeyTSF/Release/vUnikeyTSF64.dll dist/vUnikeyTSF64.dll
-          Compress-Archive -Path dist/vUnikey-x64.exe, README.md -DestinationPath dist/vUnikey-Portable-x64.zip -Force
+          Compress-Archive -Path dist/vUnikey-Portable-x64.exe, README.md, LICENSE -DestinationPath "dist/vUnikey-Portable-x64-v$ver.zip" -Force
       - name: Upload x64 Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -46,21 +60,22 @@ jobs:
           path: dist/*
 
   windows-x86:
-    name: Windows x86 (Portable EXE + vUnikeyTSF32.dll)
+    name: Windows x86 (Portable + vUnikeyTSF32.dll)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - name: Configure (Win32 Release)
-        run: cmake -S . -B build/x86-release -A Win32
+        run: cmake -S . -B build/x86-release -A Win32 -DVUNIKEY_ENABLE_UIACCESS=OFF
       - name: Build
         run: cmake --build build/x86-release --config Release --parallel
       - name: Stage x86 Artifacts
         shell: pwsh
         run: |
+          $ver = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { "dev" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item build/x86-release/src/vUnikeyUI/Release/vUnikey.exe dist/vUnikey-x86.exe
           Copy-Item build/x86-release/src/vUnikeyTSF/Release/vUnikeyTSF32.dll dist/vUnikeyTSF32.dll
-          Compress-Archive -Path dist/vUnikey-x86.exe, README.md -DestinationPath dist/vUnikey-Portable-x86.zip -Force
+          Compress-Archive -Path dist/vUnikey-x86.exe, README.md, LICENSE -DestinationPath "dist/vUnikey-Portable-x86-v$ver.zip" -Force
       - name: Upload x86 Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -68,7 +83,7 @@ jobs:
           path: dist/*
 
   package-release:
-    name: Package Installer + SHA-256 (SignPath Ready)
+    name: Package Installer + TSF Bundle + SHA-256 (SignPath Ready)
     needs: [ linux-core-ci, windows-x64, windows-x86 ]
     runs-on: windows-latest
     steps:
@@ -81,37 +96,69 @@ jobs:
         with:
           name: vUnikey-x86
           path: dist_release
-      - name: Build Inno Setup Installer
+      - name: Build TSF Preview Archive & Inno Setup Installer
         shell: pwsh
         run: |
-          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
-            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/vUnikey.iss
-            Copy-Item packaging/Output/*.exe dist_release/ -Force
-          } else {
-            Write-Host "Inno Setup 6 not preinstalled; installing via choco..."
+          $ver = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { "0.6.1-dev" }
+          New-Item -ItemType Directory -Force -Path dist_tsf | Out-Null
+          Copy-Item dist_release/vUnikey-x64.exe dist_tsf/
+          Copy-Item dist_release/vUnikeyTSF64.dll dist_tsf/
+          Copy-Item dist_release/vUnikeyTSF32.dll dist_tsf/
+          Copy-Item packaging/register_tsf.ps1 dist_tsf/
+          Copy-Item packaging/unregister_tsf.ps1 dist_tsf/
+          Copy-Item packaging/TSF_Huong_Dan_Thu_Nghiem.txt dist_tsf/
+          Compress-Archive -Path dist_tsf/* -DestinationPath "dist_release/vUnikey-TSF-Preview-v$ver.zip" -Force
+
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Write-Host "Installing Inno Setup 6 via choco..."
             choco install innosetup -y --no-progress
-            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/vUnikey.iss
-            Copy-Item packaging/Output/*.exe dist_release/ -Force
           }
+          & $iscc "/DMyAppVersion=$ver" packaging/vUnikey.iss
+          Copy-Item packaging/Output/*.exe dist_release/ -Force
       - name: Generate SHA256SUMS.txt
         shell: pwsh
         run: |
-          Get-ChildItem dist_release -File | Sort-Object Name | ForEach-Object {
+          Get-ChildItem dist_release -File | Where-Object { $_.Extension -in ".zip",".exe",".dll" } | Sort-Object Name | ForEach-Object {
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$h  $($_.Name)"
           } | Set-Content dist_release/SHA256SUMS.txt
           Get-Content dist_release/SHA256SUMS.txt
-      # Uncomment after SignPath Foundation approves the public repository (see docs/Huong_Dan_SignPath_Va_Phat_Hanh_v1.0.md):
-      # - name: Submit Release Signing Request (SignPath.io)
-      #   uses: SignPath/github-action-submit-signing-request@v1
-      #   with:
-      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-      #     organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-      #     project-slug: vunikey
-      #     signing-policy-slug: release-signing
-      #     github-artifact-id: ...
       - name: Upload Final Release Bundle
+        id: upload-bundle
         uses: actions/upload-artifact@v4
         with:
           name: vUnikey-Release-Bundle
           path: dist_release/*
+      # Tu dong ky so qua SignPath Foundation khi repo da bat bien ENABLE_SIGNPATH=true va co 4 Secrets:
+      - name: Submit Release Signing Request (SignPath.io)
+        if: ${{ vars.ENABLE_SIGNPATH == 'true' && github.ref_type == 'tag' }}
+        uses: SignPath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-bundle.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist_signed
+      - name: Attach Release Assets to GitHub Release (on tag push)
+        if: ${{ github.ref_type == 'tag' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $srcDir = if (Test-Path dist_signed) { "dist_signed" } else { "dist_release" }
+          $assets = Get-ChildItem $srcDir -File | Where-Object { $_.Name -like "vUnikey-Setup-*.exe" -or $_.Name -like "vUnikey-*.zip" -or $_.Name -eq "SHA256SUMS.txt" }
+          if (-not (gh release view $tag 2>$null)) {
+            $isPre = $tag -match "-"
+            if ($isPre) {
+              gh release create $tag --title "vUnikey $tag" --generate-notes --prerelease
+            } else {
+              gh release create $tag --title "vUnikey $tag" --generate-notes
+            }
+          }
+          foreach ($f in $assets) {
+            gh release upload $tag $f.FullName --clobber
+          }

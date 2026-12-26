@@ -239,6 +239,26 @@ void TrayIcon::ShowContextMenu(HWND hwnd, const vunikey::hook::AppSettings& s) {
                 IDM_OPEN_AI_BRIDGE, T(L"NAHA AI Brains (IPC)...", L"NAHA AI Brains (IPC)..."));
     AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS,     T(L"Cấu hình vUnikey...", L"vUnikey Settings..."));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+
+    // Kiểm tra quyền Admin hiện tại để hiển thị tùy chọn dự phòng gõ trong app Admin (P5-02)
+    bool isElevated = false;
+    HANDLE hToken = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken) && hToken) {
+        TOKEN_ELEVATION elev{};
+        DWORD retLen = 0;
+        if (GetTokenInformation(hToken, TokenElevation, &elev, sizeof(elev), &retLen)) {
+            isElevated = (elev.TokenIsElevated != 0);
+        }
+        CloseHandle(hToken);
+    }
+    if (isElevated) {
+        AppendMenuW(menu, MF_STRING | MF_GRAYED | MF_CHECKED, 0,
+                    T(L"Đang chạy quyền Admin (UIPI OK)", L"Running as Administrator (UIPI OK)"));
+    } else {
+        AppendMenuW(menu, MF_STRING, IDM_RESTART_AS_ADMIN,
+                    T(L"Khởi động lại quyền Admin (gõ app Admin)", L"Restart as Administrator (Admin apps)"));
+    }
+
     AppendMenuW(menu, MF_STRING, IDM_TOGGLE_UI_LANG,    T(L"Switch UI to English", L"Chuyển giao diện Tiếng Việt"));
     AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATE,      T(L"Kiểm tra cập nhật...", L"Check for Updates..."));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
